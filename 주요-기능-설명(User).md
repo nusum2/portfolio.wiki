@@ -119,5 +119,5 @@ where u_id = #{u_id}
 <details><summary>Image
 </summary>
 
-<img src="https://github.com/user-attachments/assets/68e0be3a-6794-48be-87d1-66be9bf78014" width="50" height="50">
+<img src="https://github.com/user-attachments/assets/68e0be3a-6794-48be-87d1-66be9bf78014" width="800" height="550">
 </details>
