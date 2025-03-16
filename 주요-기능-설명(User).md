@@ -121,3 +121,7 @@ where u_id = #{u_id}
 
 <img src="https://github.com/user-attachments/assets/68e0be3a-6794-48be-87d1-66be9bf78014" width="800" height="550">
 </details>
+
+ 2. ID 찾기
+    - 회원가입 할 때 입력한 아이디와 이메일 값을 DB에서 가져와서 사용자가 현재 입력한 값과 비교 
+    - 값이 일치할 시 ...
