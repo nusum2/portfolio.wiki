@@ -33,7 +33,6 @@ public class UserController {
 		
 		String msg = "";
 		String url = ""; // "/"메인주소
-		//Date lastlogin = new Date(session.getLastAccessedTime());
 		
 		if(vo != null) { //아이디가 존재하는 경우
 			//비밀번호 비교 1번자리 평문, 2번자리 암호화
