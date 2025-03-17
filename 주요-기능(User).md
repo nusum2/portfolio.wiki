@@ -1,7 +1,7 @@
 ## 🛠 User  
 
  1. Login
-    - 로그인 시 사용자가 입력한 아이디, 비밀번호와 DB에 저장된 값을 비교하여 일치하면 로그인 허용
+    - 로그인 시 사용자가 입력한 아이디, 비밀번호와 DB에 저장된 값을 비교하여 일치하면 로그인
     - 로그인에 성공하면 session 생성 후 메인 페이지로 이동
 ### 💻 Code
 <details><summary>UserController.java
@@ -428,4 +428,147 @@ and u_email = #{u_email}
 <p><img src="https://github.com/user-attachments/assets/3338fa77-4628-464c-9aa5-d0d3fac2f339" width="70%" height="60%"></p>
 <p><img src="https://github.com/user-attachments/assets/307d3669-3d36-4c93-844d-2854f7db6502" width="70%" height="60%"></p>
 <p><img src="https://github.com/user-attachments/assets/ef953eb3-c0e1-4167-b7bb-97e5aaac399e" width="70%" height="60%"></p>
+</details>
+
+ 3. 비밀번호 찾기
+    - 이메일 입력 후 인증코드발송 버튼 클릭시 입력된 이메일로 인증코드 발송
+    - 비밀번호 재설정 버튼 클릭시 사용자가 입력한 아이디, 이름, 이메일, 인증코드를 DB와 세션에 저장된 값과 비교 후 일치하면 임시 비밀번호 생성 후 이메일로 발송 
+    - 사용자의 비밀번호를 생성된 임시 비밀번호로 변경 후 로그인 화면으로 리다이렉트
+
+### 💻 Code
+
+<details><summary>UserController.java
+</summary>
+
+```java
+RequestMapping("/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class UserController {
+	
+	private final UserService userService;
+	
+	private final PasswordEncoder passwordEncoder;
+	
+	private final EmailService emailService;
+
+        //비밀번호 찾기 폼
+	@GetMapping("/pwfind")
+	public void pwfindForm() {
+		
+	}
+	@PostMapping("/pwfind")
+	public String pwfindOk(String u_id, String u_name, String u_email, String authcode, HttpSession session, RedirectAttributes rttr) throws Exception {
+		
+		String url = "";
+		String msg = "";
+		
+		if(authcode.equals(session.getAttribute("authcode"))) {
+			//사용자가 입력한 3개 정보(아이디, 이름, 이메일)를 조건으로 사용하여, 이메일을 db에서 가져온다
+			String d_email = userService.pwfind(u_id, u_name, u_email);
+			if(d_email != null) {
+				//임시 비밀번호 생성
+				String tempPw = userService.getTempPw(); // - 를 제거
+				
+				//암호화된 비밀번호
+				String enc_pw = passwordEncoder.encode(tempPw);
+				
+				userService.tempPwUpdate(u_id, enc_pw);
+				
+				EmailDTO dto = new EmailDTO("Foodmart", "Foodmart", d_email, "임시 비밀번호입니다.", tempPw);
+				
+				emailService.sendMail("emailPwResult", dto, tempPw); //타임리프 파일명
+				
+				session.removeAttribute("authcode");
+				
+				msg = "success";
+				url = "user/pwfind";
+				
+			}else {
+				url = "user/pwfind";
+				msg = "failInput";
+			}		
+		}else {
+			url = "user/pwfind";
+			msg = "failAuth";
+		}
+		rttr.addFlashAttribute("msg", msg);
+		return "redirect:/" + url;
+	}
+}
+```
+</details>
+<details><summary>UserMapper.java
+</summary>
+
+```java
+public interface UserMapper {
+
+        //비번찾기
+	String pwfind(@Param("u_id")String u_id ,@Param("u_name") String u_name, @Param("u_email")String u_email);
+	//임시 비밀번호
+	void tempPwUpdate(@Param("u_id") String u_id, @Param("enc_pw") String enc_pw);
+}
+```
+</details>
+<details><summary>UserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class UserService {
+
+        public String pwfind(String u_id, String u_name, String u_email) {
+		
+		return userMapper.pwfind(u_id, u_name, u_email);
+	}
+	
+	//임시비밀번호 10자리 생성
+	public String getTempPw() {
+		
+		return UUID.randomUUID().toString().replaceAll("-", "").substring(0,10);
+	}
+	
+	
+	public void tempPwUpdate(String u_id, String enc_pw) {
+		
+		userMapper.tempPwUpdate(u_id, enc_pw);
+	}
+}
+```
+</details>
+<details><summary>UserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.user.UserMapper">
+<select id="pwfind" resultType="String" parameterType="map">
+select u_email
+from user_t
+where u_id = #{u_id}
+and u_name = #{u_name}
+and u_email = #{u_email}
+</select>
+
+<update id="tempPwUpdate" parameterType="map">
+update user_t
+set u_password = #{enc_pw}
+where u_id = #{u_id}
+</update>
+</mapper>
+```
+</details>
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="https://github.com/user-attachments/assets/70a645f1-01cb-4892-afce-e39be183e024" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/317bb8e3-e4bf-4d10-a576-031978bf26b1" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/2190171f-179f-48c3-af73-0db7882bc939" width="70%" height="60%"></p>
 </details>
