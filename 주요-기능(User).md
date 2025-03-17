@@ -123,8 +123,9 @@ where u_id = #{u_id}
 </details>
 
  2. ID 찾기
-    - 회원가입 할 때 입력한 이름과 이메일 값을 DB에서 가져와서 사용자가 현재 입력한 값과 비교 
-    - 값이 일치할 시 아이디가 적힌 이메일을 발송
+    - 이메일 입력 후 인증코드발송 버튼 클릭시 입력된 이메일로 인증코드 발송
+    - 아이디 찾기 버튼 클릭시 사용자가 입력한 이름, 이메일, 인증코드를 DB와 세션에 저장된 값과 비교 후 일치하면 이메일로 아이디 발송 
+    - 정상 진행 되었다면 아이디 찾기 버튼 클릭시 로그인 화면으로 리다이렉트도 같이 진행
 ### 💻 Code
 <details><summary>UserController.java
 </summary>
@@ -379,11 +380,52 @@ and u_email = #{u_email}
 </mapper>
 ```
 </details>
+<details><summary>idfind.html
+</summary>
+
+```js
+<script th:inline="javascript">
+		    let msg = [[${msg}]]; //'${msg}'
+		    if(msg == "failID") {
+		        alert("이름과 메일 정보를 확인해주세요.");
+		        document.getElementById("u_email").focus();
+		    }else if(msg == "failAuthCode") {
+		        alert("인증코드를 확인해주세요.");
+		        document.getElementById("authcode").focus();
+		    }
+		    
+		$(document).ready(function(){
+		        //메일 인증코드
+		        $("#btnMailAuthcode").on("click", function(){
+		          if($("#u_email").val() == "") {
+		              alert("메일을 입력하세요.");
+		              $("#u_email").focus();
+		              return;
+		          }
+		
+		          $.ajax({
+		              url : '/email/authcode',
+		              type : 'get',
+		              data : {receiverMail : $("#u_email").val(), type : "emailID"},
+		              dataType : 'text',
+		              success : function(result) {
+		                  if(result == "success") {
+		                      alert("메일로 인증코드가 발급되었습니다.");
+		                  }
+		              }
+		          });
+		      });
+		      });
+    </script>
+```
+</details>
 
 ### 📺 View
 
 <details><summary>Image
 </summary>
 
-<img src="" width="500" height="500">
+<p><img src="https://github.com/user-attachments/assets/3338fa77-4628-464c-9aa5-d0d3fac2f339" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/307d3669-3d36-4c93-844d-2854f7db6502" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/ef953eb3-c0e1-4167-b7bb-97e5aaac399e" width="70%" height="60%"></p>
 </details>
