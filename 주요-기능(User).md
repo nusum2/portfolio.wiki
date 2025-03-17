@@ -562,6 +562,50 @@ where u_id = #{u_id}
 </mapper>
 ```
 </details>
+<details><summary>pwfind.java
+</summary>
+
+```js
+<script th:inline="javascript">
+	let msg =  [[${msg}]];
+	 if(msg == "success") {
+		alert("임시비밀번호를 메일로 발송하였습니다.");
+		location.href = "/user/login";
+	 }else if(msg == "failInput") {
+	     alert("기본입력정보를 확인해주세요.");
+	     document.getElementById("u_id").focus();
+	 }else if(msg == "failAuth") {
+	     alert("인증코드를 확인해주세요.");
+	     document.getElementById("u_id").focus();
+	 }
+
+    $(document).ready(function(){
+      //메일 인증코드
+      $("#btnMailAuthcode").on("click", function(){
+        if($("#u_email").val() == "") {
+            alert("메일을 입력하세요.");
+            $("#u_email").focus();
+            return;
+        }
+
+        $.ajax({
+            url : '/email/authcode',
+            type : 'get',
+            data : {receiverMail : $("#u_email").val(), type : "emailPw"},
+            dataType : 'text',
+            success : function(result) {
+                if(result == "success") {
+                    alert("메일로 인증코드가 발급되었습니다.");
+                }
+            }
+        });
+    });
+    });
+        
+        </script>
+```
+</details>
+
 
 ### 📺 View
 
@@ -572,3 +616,225 @@ where u_id = #{u_id}
 <p><img src="https://github.com/user-attachments/assets/317bb8e3-e4bf-4d10-a576-031978bf26b1" width="70%" height="60%"></p>
 <p><img src="https://github.com/user-attachments/assets/2190171f-179f-48c3-af73-0db7882bc939" width="70%" height="60%"></p>
 </details>
+
+4. 회원가입
+    - 아이디 입력 후 아이디 체크 버튼 클릭시 중복 유무 확인 후 사용가능, 사용불가능 텍스트 표시
+    - 이메일 입력 후 인증코드 요청 클릭시 이메일로 인증코드 발송
+    - 인증코드 입력란에 코드 입력 후 확인 버튼 클릭시 인증 확인 가능
+    - 우편번호 찾기 버튼 클릭시 연동되어 있는 주소 찾기 API 모달 보여줌
+    - 회원가입 완료시 메인 페이지로 리다이렉트
+ 
+### 💻 Code
+<details><summary>UserController.java
+</summary>
+
+```java
+@RequestMapping("/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class UserController {
+	
+	private final UserService userService;
+	
+	private final PasswordEncoder passwordEncoder;
+	
+	private final EmailService emailService;
+
+        @GetMapping("join")
+	public void joinForm() {
+		log.info("join");
+	}
+	
+	@PostMapping("join")
+	public String join(UserVO vo) throws Exception {
+		
+		//비밀번호 암호화
+		vo.setU_password(passwordEncoder.encode(vo.getU_password()));
+		
+		log.info("회원정보 : " + vo);
+		userService.join(vo);
+		
+		
+		return "redirect:/user/login";
+	}
+	
+	//아이디 중복체크
+	//리턴타입 ResponseEntity 사용시 @ResponseBody 사용할 필요 x, ajax작업은 ResponseEntity 리턴타입 사용 
+	@GetMapping("idCheck")
+	public ResponseEntity<String> idCheck(String u_id) throws Exception{
+		
+		log.info("아이디 : " + u_id);
+		
+		ResponseEntity<String> entity = null;
+		
+		String idUse = "";
+		if(userService.idCheck(u_id) != null) {
+			idUse = "no"; //사용불가능
+		}else {
+			idUse = "yes"; //사용가능
+		}
+		
+		entity = new ResponseEntity<String>(idUse, HttpStatus.OK);
+		
+		return entity;
+	}
+}
+```
+</details>
+<details><summary>UserMapper.java
+</summary>
+
+```java
+public interface UserMapper {
+        //회원가입
+	void join(UserVO vo);
+	//아이디 중복체크
+	String idCheck(String u_id);
+}
+```
+</details>
+<details><summary>UserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class UserService {
+	
+	private final UserMapper userMapper;
+
+        public void join(UserVO vo) {
+		
+		userMapper.join(vo);
+	}
+	
+	public String idCheck(String u_id) {
+		
+		return userMapper.idCheck(u_id);
+	}
+}
+```
+</details>
+<details><summary>UserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.user.UserMapper">
+<select id="idCheck" parameterType="String" resultType="String">
+select u_id 
+from user_t
+where u_id = #{u_id}
+</select>
+
+<insert id="join" parameterType="UserVO">
+insert into user_t(u_id, u_password, u_NAME, u_EMAIL, u_zipcode, u_ADDR, u_deaddr, u_PHONE)
+VALUES(#{u_id}, #{u_password}, #{u_name}, #{u_email}, #{u_zipcode}, #{u_addr}, #{u_deaddr}, #{u_phone})
+</insert>
+</mapper>
+```
+</details>
+<details><summary>join.html
+</summary>
+
+```js
+<script>
+    $(document).ready(function(){
+        let useIDCheck = false; //아이디 중복체크 사용 유무 확인
+
+        $("#btnIDCheck").on("click", function(){
+            if($("#u_id").val() == "") {
+                alert("아이디를 입력하세요.");
+                $("#u_id").focus();
+                return;
+            }
+            $.ajax({
+                url : '/user/idCheck',
+                type : 'get',
+                data : {u_id : $("#u_id").val()},
+                dataType : 'text', //text, html, xml, json 값이 사용
+                success : function(result) {
+                    if(result == "yes") {
+                        //alert("사용가능한 아이디입니다.");
+                        $("#idCheckmsg").html("사용가능")
+                    }else{
+                        //alert("사용불가능한 아이디입니다.")
+                        $("#idCheckmsg").html("사용불가능")
+                        $("#u_id").val(""); //입력한 아이디 삭제
+                        $("#u_id").focus();
+                    }
+                }
+
+            });
+        });
+        
+        $("#btnMailAuthcode").on("click", function(){
+            if($("#u_email").val() == "") {
+                alert("메일을 입력하세요.");
+                $("#u_email").focus();
+                return;
+            }
+
+            $.ajax({
+                url : '/email/authcode',
+                type : 'get',
+                data : {receiverMail : $("#u_email").val(), type : "emailJoin"},
+                dataType : 'text',
+                success : function(result) {
+                    if(result == "success") {
+                        alert("메일로 인증코드가 발급되었습니다.");
+                    }
+                }
+            });
+        });
+        //인증확인
+        $("#btnConfirmAuth").on("click", function(){
+            if($("#u_authcode").val() == "") {
+                alert("인증코드를 입력하세요.");
+                $("#u_authcode").focus();
+                return;
+            }
+            $.ajax({
+                url : '/email/confirm_authcode',
+                type : 'get',
+                data : {authcode : $("#u_authcode").val()},
+                dataType : 'text',
+                success : function(result) {
+                    if(result == "success") {
+                        alert("인증이 확인되었습니다.");
+                    }else if(result == "fail"){
+                        alert("인증코드값을 확인해주세요.");
+                    }else if(result == "request") {
+                        alert("세션만료.\n인증요청을 다시 진행해주세요.");
+                    }
+                },
+                error : function() {
+
+                }
+            });
+        });
+        //회원가입 버튼
+        $("#btnJoin").on("click", function(){
+            //console.log("클릭 이벤트");
+			alert("회원가입이 완료되었습니다.")
+            $("#joinForm").submit();
+        });
+    });	
+    
+    </script>
+```
+</details>
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="https://github.com/user-attachments/assets/aeaa654c-d99b-4e31-849a-96bb0876126e" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/bbbe705d-2a5d-444d-9e76-2124292f5fd2" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/93564d87-e4aa-4fc7-bb0d-22663ee7fba6" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/fb61d770-11d4-4e18-9587-72ce0bdc6d69" width="70%" height="60%"></p>
+</details>
+
