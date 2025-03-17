@@ -998,3 +998,138 @@ where u_id = #{u_id}
 <p><img src="https://github.com/user-attachments/assets/5f0084dc-b334-47fd-b478-6ce74be7726a" width="70%" height="60%"></p>
 </details>
 
+ 6. 비밀번호 변경
+    - 현재 비밀번호, 신규 비밀번호, 신규 비밀번호 확인 입력 
+    - 현재 비밀번호가 DB에 저장된 값과 일치하고 신규 비밀번호와 신규 비밀번호 확인에 입력한 값이 일치하면 비밀번호 변경
+
+### 💻 Code
+<details><summary>UserController.java
+</summary>
+
+```java
+@RequestMapping("/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class UserController {
+	
+	private final UserService userService;
+	
+	private final PasswordEncoder passwordEncoder;
+	
+	private final EmailService emailService;
+
+        @GetMapping("/changepw")
+	public void changepw() {
+		
+	}
+	@PostMapping("/changepw")
+	public String changepw(String cur_pwd, String new_pwd, HttpSession session, RedirectAttributes rttr) throws Exception {
+		
+		String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+		
+		UserVO vo = userService.login(u_id);
+		
+		String msg = "";
+		
+		if(vo != null) { //아이디가 존재하는 경우
+			//비밀번호 비교 
+			if(passwordEncoder.matches(cur_pwd, vo.getU_password())) { //사용자가 입력한 비밀번호와 일치시
+				//신규 비밀번호 변경 작업
+				String u_password = passwordEncoder.encode(new_pwd);
+				userService.changePw(u_id, u_password); //암호화된 패스워드 주입
+				msg = "success";
+				
+			}else { //사용자가 입력한 비밀번호가 불일치시
+				msg = "failPW";
+			}
+		}
+		rttr.addFlashAttribute("msg", msg); //jsp에서 msg변수 출력 목적
+		
+		return "redirect:/user/changepw"; //메인으로 이동
+	}
+}
+```
+</details>
+<details><summary>UserMapper.java
+</summary>
+
+```java
+public interface UserMapper {
+        //비번 변경
+	void changePw(@Param("u_id") String u_id, @Param("new_pwd") String new_pwd);
+}
+```
+</details>
+<details><summary>UserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class UserService {
+	
+	private final UserMapper userMapper;
+
+        public void changePw(String u_id, String new_pwd) {
+		
+		userMapper.changePw(u_id, new_pwd);
+	}
+}
+```
+</details>
+<details><summary>UserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.user.UserMapper">
+<update id="changePw" parameterType="map">
+update user_t
+set u_password = #{new_pwd}
+where u_id = #{u_id}
+</update>
+</mapper>
+```
+</details>
+<details><summary>changepw.html script
+</summary>
+
+```js
+<script th:inline="javascript">
+			let msg = [[${msg}]];
+			if(msg == "success") {
+				alert("비밀번호가 변경되었습니다.");
+		    }else if(msg == "failPW"){
+		        alert("현재 비밀번호를 확인해주세요.");
+		    }
+	
+			$(document).ready(function(){
+	            //수정버튼 클릭시
+	            $("#btnChangePw").on("click", function(){
+	                if($("#cur_pwd").val() == "") {
+	                    alert("현재 비밀번호를 입력하세요.");
+	                    return;
+	                }
+	                if($("#new_pwd").val() != $("#new_pwd_2").val()) {
+	                    alert("신규 비밀번호가 일치하지 않습니다.");
+	                    $("#new_pwd_2").focus();
+	                    $("#new_pwd_2").val("");
+	                    return;
+	                }
+	                $("#changePwForm").submit();
+	            });
+	        }); //ready 이벤트 끝
+</script>
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="" width="70%" height="60%"></p>
+</details>
