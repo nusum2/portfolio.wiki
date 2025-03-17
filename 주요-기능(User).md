@@ -113,6 +113,25 @@ where u_id = #{u_id}
 </mapper>
 ```
 </details>
+<details><summary>login.html script
+</summary>
+
+```js
+<script th:inline="javascript">
+	let msg = [[${msg}]]; //'${msg}'
+        if(msg == "failID") {
+            alert("아이디를 정확히 입력해주세요.");
+            document.getElementById("u_id").focus();
+        }else if(msg == "failPW") {
+            alert("비밀번호를 정확히 입력해주세요.");
+            document.getElementById("u_id").focus();
+        }
+        else if(msg == "success") {
+			alert("메일로 아이디를 발송하였습니다.");
+        }
+</script>
+```
+</details>
 
 ### 📺 View
 
@@ -380,7 +399,7 @@ and u_email = #{u_email}
 </mapper>
 ```
 </details>
-<details><summary>idfind.html
+<details><summary>idfind.html script
 </summary>
 
 ```js
@@ -562,7 +581,7 @@ where u_id = #{u_id}
 </mapper>
 ```
 </details>
-<details><summary>pwfind.java
+<details><summary>pwfind.html script
 </summary>
 
 ```js
@@ -736,7 +755,7 @@ VALUES(#{u_id}, #{u_password}, #{u_name}, #{u_email}, #{u_zipcode}, #{u_addr}, #
 </mapper>
 ```
 </details>
-<details><summary>join.html
+<details><summary>join.html script
 </summary>
 
 ```js
@@ -836,5 +855,146 @@ VALUES(#{u_id}, #{u_password}, #{u_name}, #{u_email}, #{u_zipcode}, #{u_addr}, #
 <p><img src="https://github.com/user-attachments/assets/bbbe705d-2a5d-444d-9e76-2124292f5fd2" width="70%" height="60%"></p>
 <p><img src="https://github.com/user-attachments/assets/93564d87-e4aa-4fc7-bb0d-22663ee7fba6" width="70%" height="60%"></p>
 <p><img src="https://github.com/user-attachments/assets/fb61d770-11d4-4e18-9587-72ce0bdc6d69" width="70%" height="60%"></p>
+</details>
+
+ 5. Mypage
+    - 로그인 상태에서만 조회, 수정 가능
+    - 아이디, 이름은 수정 불가능
+    - 이메일, 주소, 번호 수정 가능
+    - 주소 찾기 API 연동
+    - 마이페이지 화면에서 비밀번호 변경과 회원 탈퇴 메뉴로 이동 가능
+
+### 💻 Code
+<details><summary>UserController.java
+</summary>
+
+```java
+@RequestMapping("/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class UserController {
+	
+	private final UserService userService;
+	
+	private final PasswordEncoder passwordEncoder;
+	
+	private final EmailService emailService;
+
+        //일반 로그인 또는 카카오 로그인 구분
+	@GetMapping("mypage")
+	public void mypage(HttpSession session, Model model) throws Exception {
+		
+		if(session.getAttribute("login_status") != null) {
+			String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+		
+			UserVO vo = userService.login(u_id);
+			
+			model.addAttribute("user", vo);
+		}else if(session.getAttribute("kakao_status") != null) {
+			KakaoUserInfo kakaoUserInfo = (KakaoUserInfo) session.getAttribute("kakao_status");
+			
+			//mypage에서 보여줄 정보를 선택적 작업
+			UserVO vo = new UserVO();
+			vo.setU_email(kakaoUserInfo.getEmail());
+			vo.setU_name(kakaoUserInfo.getNickname());
+			
+			model.addAttribute("user", vo);
+			model.addAttribute("msg", "kakao_login");
+		}
+		
+	}
+
+        @PostMapping("/modify")
+	public String modify(UserVO vo, RedirectAttributes rttr, HttpSession session) throws Exception{
+		
+		//인터셉터
+		if(session.getAttribute("login_status") == null) return "redirect:/user/login";
+		
+		String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+		vo.setU_id(u_id);
+		
+		userService.modify(vo);
+		
+		rttr.addFlashAttribute("msg", "success");
+		
+		return "redirect:/user/mypage";
+	}
+}
+```
+</details>
+<details><summary>UserMapper.java
+</summary>
+
+```java
+public interface UserMapper {
+        //회원 정보 수정
+	void modify(UserVO vo);
+}
+```
+</details>
+<details><summary>UserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class UserService {
+	
+	private final UserMapper userMapper;
+
+        public void modify(UserVO vo) {
+		
+		userMapper.modify(vo);
+	}
+}
+```
+</details>
+<details><summary>UserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.user.UserMapper">
+<update id="modify" parameterType="UserVO">
+update user_t
+set u_email = #{u_email}, u_zipcode = #{u_zipcode}, u_addr = #{u_addr}, u_deaddr = #{u_deaddr}, u_phone = #{u_phone}
+where u_id = #{u_id}
+</update>
+</mapper>
+```
+</details>
+<details><summary>mypage.html script
+</summary>
+
+```js
+<script th:inline="javascript">
+			let msg = [[${msg}]];
+			if(msg == "success") {
+				alert("회원정보가 수정되었습니다.");
+		    }
+	
+			$(document).ready(function(){
+		        //수정버튼 클릭시
+		        $("#btnModify").on("click", function(){
+					if(msg == "kakao_login") {
+						alert("SNS로그인 상태이므로 회원수정이 불가능합니다.");
+						return;
+					}
+		            $("#modifyForm").submit();
+		        });
+		    }); //ready 이벤트 끝
+        </script>
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="https://github.com/user-attachments/assets/5f0084dc-b334-47fd-b478-6ce74be7726a" width="70%" height="60%"></p>
 </details>
 
