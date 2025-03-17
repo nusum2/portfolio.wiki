@@ -110,7 +110,7 @@ update user_t
 set u_lastlogin = now()
 where u_id = #{u_id}
 </update>
-
+</mapper>
 ```
 </details>
 
@@ -123,5 +123,267 @@ where u_id = #{u_id}
 </details>
 
  2. ID 찾기
-    - 회원가입 할 때 입력한 아이디와 이메일 값을 DB에서 가져와서 사용자가 현재 입력한 값과 비교 
-    - 값이 일치할 시 ...
+    - 회원가입 할 때 입력한 이름과 이메일 값을 DB에서 가져와서 사용자가 현재 입력한 값과 비교 
+    - 값이 일치할 시 아이디가 적힌 이메일을 발송
+### 💻 Code
+<details><summary>UserController.java
+</summary>
+
+```java
+@RequestMapping("/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class UserController {
+	
+	private final UserService userService;
+	
+	private final PasswordEncoder passwordEncoder;
+	
+	private final EmailService emailService;
+
+        //아이디 찾기 폼
+	@GetMapping("/idfind")
+	public void idfindForm() {
+		
+	}
+	@PostMapping("/idfind")
+	public String idfindOk(String u_name, String u_email, String authcode, HttpSession session, RedirectAttributes rttr) throws Exception {
+		
+		String url = "";
+		String msg = "";
+		
+		//인증코드 확인 작업
+		if(authcode.equals(session.getAttribute("authcode"))) {
+			//이름과 메일주소를 확인
+			String u_id = userService.idfind(u_name, u_email);
+			if(u_id != null) {
+			    //아이디를 내용으로 메일 발송 작업
+			    String subject = "Foodmart 아이디를 보냅니다.";
+			    EmailDTO dto = new EmailDTO("Foodmart", "Foodmart", u_email, subject, u_id);
+			    
+			    emailService.sendMail("emailIDResult", dto, u_id);
+			    
+			    session.removeAttribute("authcode");
+			    
+			    msg = "success";
+			    url = "user/login";
+			    rttr.addFlashAttribute("msg", msg);
+			    
+			}else {
+				msg = "failID";
+				url = "user/idfind";
+			}
+			
+			
+		}else {
+			msg = "failAuthCode";
+			url = "user/idfind";
+		}
+		rttr.addFlashAttribute("msg", msg);
+		return "redirect:/" + url;
+	}
+}
+```
+</details>
+<details><summary>UserMapper.java
+</summary>
+
+```java
+public interface UserMapper {
+        //아이디찾기
+	String idfind(@Param("u_name") String u_name, @Param("u_email") String u_email);
+}
+```
+</details>
+<details><summary>UserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class UserService {
+	
+	private final UserMapper userMapper;
+
+        public String idfind(String u_name, String u_email) {
+		
+		return userMapper.idfind(u_name, u_email);
+	}
+}
+```
+</details>
+<details><summary>EmailController.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@RequestMapping("/email/*")
+@Slf4j
+@RestController
+public class EmailController {
+	
+	private final EmailService emailService;
+	
+	//스프링이 밑작업 자동으로 처리
+	//EmailDTO dto = new EmailDTO();
+	//dto.setReceiverMail("입력한 메일주소")
+	@GetMapping("/authcode")
+	public ResponseEntity<String> authcode(String type, EmailDTO dto, HttpSession session) {
+		log.info("dto : " + dto); //dto.toString()으로
+		
+		ResponseEntity<String> entity = null;
+		
+		String authcode = "";
+		for(int i=0; i<6; i++) {
+			authcode += String.valueOf((int)(Math.random() * 10));
+		}
+		log.info("인증코드 : " + authcode);
+		
+		//사용자가 자신의 메일에서 발급받은 인증코드를 읽고 회원가입시 인증확인란에 입력 하게되면 서버에서 비교목적의 인증코드를 세션방식으로 메모리에 저장
+		session.setAttribute("authcode", authcode);
+		
+		try {
+			//메일발송
+			
+			//메일 제목 작업
+			if(type.equals("emailJoin")) {
+				dto.setSubject("푸드마트 회원가입 메일인증코드입니다.");
+			}else if(type.equals("emailID")) {
+				dto.setSubject("푸드마트 아이디 찾기 메일인증코드입니다.");
+			}else if(type.equals("emailPw")) {
+				dto.setSubject("푸드마트 비밀번호 찾기 메일인증코드입니다.");
+			}
+			
+			
+			emailService.sendMail(type, dto, authcode);
+			entity = new ResponseEntity<String>("success", HttpStatus.OK); //200
+		} catch (Exception e) {
+			e.printStackTrace();
+			entity = new ResponseEntity<String>(HttpStatus.INTERNAL_SERVER_ERROR); //500
+		}
+		
+		return entity;
+	}
+	//인증확인
+	@GetMapping("/confirm_authcode")
+	public ResponseEntity<String> confirm_authcode(String authcode, HttpSession session) {
+		
+		ResponseEntity<String> entity = null;
+		
+		//세션이 유지되고있는동안
+		if(session.getAttribute("authcode") != null) {
+			if(authcode.equals(session.getAttribute("authcode"))) {
+				entity = new ResponseEntity<String>("success", HttpStatus.OK);
+				session.removeAttribute("authcode"); //서버의 메모리 초기화
+		}else{
+			entity = new ResponseEntity<String>("fail", HttpStatus.OK);
+		}
+		}else{ //세션이 소멸되었을 경우
+			entity = new ResponseEntity<String>("request", HttpStatus.OK);
+		}
+		
+		return entity;
+	}
+}
+```
+</details>
+<details><summary>EmailService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class EmailService {
+	
+	//EmailConfig.java 파일의 JavaMailSender()메소드가 스프링에서 실행되어 리턴되는 타입의 객체
+	//bean 생성 및 등록작업 후 아래 객체에 주입해준다.
+	private final JavaMailSender mailSender;
+	
+	//타임리프 템플릿 사용용 필드
+	private final SpringTemplateEngine templateEngine;
+	
+	
+	public void sendMail(String type, EmailDTO dto, String authcode) {
+		
+		type = Constants.MAILFOLDERNAME + "/" + type;
+		
+		//메일 구성 정보 담당(받는사람, 보내는 사람, 받는 사람 메일주소, 본문내용)
+		MimeMessage mimeMessage = mailSender.createMimeMessage();
+		
+		try {			
+			//타임리프 사용용 코드 구성
+			MimeMessageHelper mimeMessageHelper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
+			mimeMessageHelper.setTo(dto.getReceiverMail()); //메일수신자
+			mimeMessageHelper.setFrom(new InternetAddress(dto.getSenderMail(), dto.getSenderName()));
+			mimeMessageHelper.setSubject(dto.getSubject()); //메일 제목
+			mimeMessageHelper.setText(setContext(authcode, type), true); //메일 본문 내용, HTML 여부
+			
+			//메일 발송기능
+			mailSender.send(mimeMessage);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+	
+	public void sendMail(EmailDTO dto, String[] emailArr) {
+		
+		//메일구성정보 담당(받는사람, 보내는 사람, 받는사람 메일주소, 본문내용)
+		MimeMessage mimeMessage = mailSender.createMimeMessage();
+		
+		try {
+			
+			// 메일템플릿으로 타임리프 사용목적으로 아래코드가 구성됨.
+			MimeMessageHelper mimeMessageHelper = new MimeMessageHelper(mimeMessage, false, "UTF-8");
+            			
+			mimeMessageHelper.setTo(emailArr); // 메일 수신자
+            
+            
+            
+            mimeMessageHelper.setFrom(new InternetAddress(dto.getSenderMail(), dto.getSenderName()));
+            mimeMessageHelper.setSubject(dto.getSubject()); // 메일 제목
+            mimeMessageHelper.setText(dto.getMessage(), true); // 메일 본문 내용, HTML 여부
+			
+			// 메일발송기능
+			mailSender.send(mimeMessage);
+		}catch(Exception e) {
+			e.printStackTrace();
+		}			
+	}
+        //타임리프를 통한 html 적용
+	//String authcode : 인증코드, String type : email.html
+	public String setContext(String authcode, String type) {
+		Context context = new Context();
+		context.setVariable("authcode", authcode);
+		
+		return templateEngine.process(type, context);
+	}
+	
+}
+```
+</details>
+<details><summary>UserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.user.UserMapper">
+
+<select id="idfind" resultType="String">
+select u_id
+from user_t
+where u_name = #{u_name}
+and u_email = #{u_email}
+</select>
+</mapper>
+```
+</details>
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<img src="" width="500" height="500">
+</details>
