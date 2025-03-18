@@ -93,6 +93,48 @@ public void user_lastlogin(UserVO lastlogin) {
 }
 ```
 </details>
+<details><summary>KakaoLoginController.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>KakaoLoginMapper.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>KakaoLoginService.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>NaverLoginController.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>NaverLoginMapper.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>NaverLoginService.java
+</summary>
+
+```java
+
+```
+</details>
 <details><summary>UserMapper.xml
 </summary>
 
@@ -382,27 +424,6 @@ public class EmailService {
 	}
 	
 }
-```
-</details>
-<details><summary>KakaoLoginController.java
-</summary>
-
-```java
-
-```
-</details>
-<details><summary>KakaoLoginMapper.java
-</summary>
-
-```java
-
-```
-</details>
-<details><summary>KakaoLoginService.java
-</summary>
-
-```java
-
 ```
 </details>
 <details><summary>UserMapper.xml
@@ -1156,3 +1177,136 @@ where u_id = #{u_id}
 
 <p><img src="https://github.com/user-attachments/assets/aa307397-190f-4216-bddc-fbc07233517c" width="70%" height="60%"></p>
 </details>
+
+ 7. 회원탈퇴
+    - 현재 로그인한 계정의 비밀번호와 사용자가 입력한 비밀번호가 일치할 시 회원탈퇴 진행
+    - 회원탈퇴 성공시 메인 페이지로 리다이렉트 
+ 
+### 💻 Code
+<details><summary>UserController.java
+</summary>
+
+```java
+@RequestMapping("/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class UserController {
+	
+	private final UserService userService;
+	
+	private final PasswordEncoder passwordEncoder;
+	
+	private final EmailService emailService;
+
+        @GetMapping("/delete")
+	public void delete() {
+		
+	}
+	@PostMapping("/delete")
+	public String delete(String u_password, HttpSession session, RedirectAttributes rttr) throws Exception {
+		
+		String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+		//비밀번호 컬럼 한개만 필요하지만 로그인정보 사용해도 기능 문제 x
+		UserVO vo = userService.login(u_id);
+		
+		String msg = "";
+		String url = "";
+		
+		if(vo != null) { //아이디가 존재하는 경우
+			//비밀번호 비교 
+			if(passwordEncoder.matches(u_password, vo.getU_password())) { //사용자가 입력한 비밀번호와 일치시
+				//삭제 작업
+				userService.delete(u_id);
+				session.invalidate();
+				msg = "success";
+				url = "";
+				
+			}else { //사용자가 입력한 비밀번호가 불일치시
+				msg = "failPW";
+				url = "user/delete";
+			}
+		}
+		rttr.addFlashAttribute("msg", msg); //jsp에서 msg변수 출력 목적
+		
+		return "redirect:/" + url;
+	}
+}
+```
+</details>
+<details><summary>UserMapper.java
+</summary>
+
+```java
+public interface UserMapper {
+        //탈퇴
+	void delete(String u_id);
+}
+```
+</details>
+<details><summary>UserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class UserService {
+	
+	private final UserMapper userMapper;
+
+        public void delete(String u_id) {
+		
+		userMapper.delete(u_id);
+	}
+}
+```
+</details>
+<details><summary>UserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.user.UserMapper">
+<delete id="delete" parameterType="String">
+delete from user_t
+where u_id = #{u_id}
+</delete>
+</mapper>
+```
+</details>
+<details><summary>delete.html script
+</summary>
+
+```js
+<script th:inline="javascript">
+			let msg = [[${msg}]];
+		    if(msg == "failPW"){
+		        alert("비밀번호를 확인해주세요.");
+		    }
+	
+			$(document).ready(function(){
+	            //회원탈퇴 버튼 클릭시
+	            $("#btnDelete").on("click", function(){
+	                if($("#u_password").val() == "") {
+	                    alert("비밀번호를 입력하세요.");
+	                    $("#u_password").focus();
+	                    return;
+	                }
+	                alert("회원탈퇴가 완료되었습니다.");
+	                $("#deleteForm").submit();
+	            });
+	        }); //ready 이벤트 끝
+        </script>
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="https://github.com/user-attachments/assets/9f81f62d-5db9-4466-a517-815f920ff472" width="70%" height="60%"></p>
+</details>
+
