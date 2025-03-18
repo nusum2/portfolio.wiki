@@ -3,6 +3,8 @@
  1. Login
     - 로그인 시 사용자가 입력한 아이디, 비밀번호와 DB에 저장된 값을 비교하여 일치하면 로그인
     - 로그인에 성공하면 session 생성 후 메인 페이지로 이동
+    - 네이버, 카카오 로그인 버튼 클릭시 각각의 sns 계정으로 로그인
+    - DB에 등록 되어 있지않은 계정일 경우 sns 계정으로 회원가입 진행
 ### 💻 Code
 <details><summary>UserController.java
 </summary>
@@ -380,6 +382,27 @@ public class EmailService {
 	}
 	
 }
+```
+</details>
+<details><summary>KakaoLoginController.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>KakaoLoginMapper.java
+</summary>
+
+```java
+
+```
+</details>
+<details><summary>KakaoLoginService.java
+</summary>
+
+```java
+
 ```
 </details>
 <details><summary>UserMapper.xml
