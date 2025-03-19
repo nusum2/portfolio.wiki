@@ -97,42 +97,485 @@ public void user_lastlogin(UserVO lastlogin) {
 </summary>
 
 ```java
-
-```
-</details>
-<details><summary>KakaoLoginMapper.java
-</summary>
-
-```java
-
+@RequestMapping("/oauth2")
+@Slf4j
+@Controller
+@RequiredArgsConstructor
+public class KakaoLoginController {
+	
+	private final KakaoLoginService kakaoLoginService;
+	private final UserService userService;
+	
+	@Value("${kakao.client.id}")
+	private String clientId;
+	
+	@Value("${kakao.redirect.uri}")
+	private String redirectUri;
+	
+	@Value("${kakao.client.secret}")
+	private String clientSecret;
+	
+	//스텝 1단계
+	//카카오 로그인 api 서버에게 인가코드를 요청하는 작업
+	@GetMapping("/kakaologin")
+	public String connect() {
+		
+		StringBuffer url = new StringBuffer();
+		url.append("https://kauth.kakao.com/oauth/authorize?");
+		url.append("response_type=code");
+		url.append("&client_id=" + clientId);
+		url.append("&redirect_uri=" + redirectUri); //http://localhost:9090/oauth2/callback/kakao
+		
+		//추가옵션 다시 사용자 인증을 수행하고자 할 때 사용
+		url.append("&prompt=login");
+		
+		log.info("인가코드 : " + url.toString());
+		
+		return "redirect:" + url.toString();
+	}
+	
+	//스텝 2단계
+	//카카오 로그인 api에서 callback호출. 카카오 개발자에서 애플리케이션 등록과정에서 아래주소로 설정을 이미 한 상태
+	@GetMapping("/callback/kakao")
+	public String callback(String code, HttpSession session) {
+		
+		log.info("code : " + code);
+		
+		String accessToken = "";
+		KakaoUserInfo kakaoUserInfo = null;
+		
+		try {
+			//카카오 로그인 api 서버에게 로그인 인증 성공, 인증토큰을 아용하여 카카오 사용자에 대한 정보를 제공
+			accessToken = kakaoLoginService.getAccessToken(code); //인가코드를 통한 인증토큰을 요청
+		}catch(Exception ex){
+			ex.printStackTrace();
+		}
+		
+		try {
+			//카카오 로그인 api 서버에서 보내온 사용자 정보
+			kakaoUserInfo = kakaoLoginService.getKakaoUserInfo(accessToken);
+		}catch(Exception ex) {
+			ex.printStackTrace();
+		}
+		
+		if(kakaoUserInfo != null) {
+			log.info("사용자정보 : " + kakaoUserInfo);
+			
+			//인증을 세션 방식으로 처리
+			session.setAttribute("kakao_status", kakaoUserInfo); //인증여부에 사용
+			session.setAttribute("accessToken", accessToken); //카카오 로그아웃에 사용
+			
+			String sns_email = kakaoUserInfo.getEmail();
+			
+			String sns_login_type = userService.existsUserInfo(sns_email);
+			
+			if(userService.existsUserInfo(sns_email) == null && userService.sns_user_check(sns_email) == null) {
+				//sns 테이블에서 데이터 삽입작업
+				SNSUserDto dto = new SNSUserDto();
+				dto.setId(kakaoUserInfo.getId().toString());
+				dto.setEmail(kakaoUserInfo.getEmail());
+				dto.setName(kakaoUserInfo.getNickname());
+				dto.setSns_type("kakao");
+				
+				userService.sns_user_insert(dto);
+			}
+		}
+		
+		return "redirect:/";
+		
+	}
+	
+	@GetMapping("/kakaologout")
+	public String kakaologout(HttpSession session) {
+		
+		String accessToken = (String) session.getAttribute("accessToken");
+		
+		if(accessToken != null && !"".equals(accessToken)) {
+			try {
+				kakaoLoginService.kakaologout(accessToken);
+			}catch(JsonProcessingException ex) {
+				throw new RuntimeException();
+			}
+			session.removeAttribute("kakao_status");
+			session.removeAttribute("accessToken");
+		}
+		
+		return "redirect:/";
+	}
+}
 ```
 </details>
 <details><summary>KakaoLoginService.java
 </summary>
 
 ```java
-
+@RequiredArgsConstructor
+@Slf4j
+@Service
+public class KakaoLoginService {
+	
+	@Value("${kakao.client.id}")
+	private String clientId;
+	
+	@Value("${kakao.redirect.uri}")
+	private String redirectUri;
+	
+	@Value("${kakao.client.secret}")
+	private String clientSecret;
+	
+	@Value("${kakao.oauth.tokenuri}")
+	private String tokenuri;
+	
+	@Value("${kakao.oauth.userinfouri}")
+	private String userinfoUri;
+	
+	@Value("${kakao.user.logout}")
+	private String kakaologout;
+	
+	//https://kauth.kakao.com/oauth/token 주소 호출
+	//post
+	//Content-type: application/x-www-form-urlencoded;charset=utf-8
+	/*
+	grant_type : authorization_code
+	client_id : 앱 rest api 키
+	redirect_uri : 인가코드 리다이렉트
+	code : 인가 코드
+	client_secret : 보안 강화 코드	
+	
+	*/
+	public String getAccessToken(String code) throws JsonProcessingException{
+		
+		//1.헤더 생성
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("Content-type", "application/x-www-form-urlencoded;charset=utf-8");
+		
+		//2.바디 생성
+		MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+		body.add("grant_type", "authorization_code");
+		body.add("client_id", clientId);
+		body.add("redirect_uri", redirectUri);
+		body.add("code", code);
+		body.add("client_secret", clientSecret);
+		
+		//3.헤더 + 바디로 엔티티 구성
+		HttpEntity<MultiValueMap<String, String>> tokenKakaoRequest = new HttpEntity<MultiValueMap<String, String>>(body, headers);
+		
+		//4.Http 요청보내기 (API Server와 통신을 담당하는 기능을 제공하는 클래스)
+		RestTemplate restTemplate = new RestTemplate();
+		
+		ResponseEntity<String> response = restTemplate.exchange(tokenuri, HttpMethod.POST, tokenKakaoRequest, String.class);
+		
+		//5.Http 응답(JSON) -> Access Token 추출(Parsing)작업
+		String responseBody = response.getBody();
+		
+		log.info("응답데이터 : " + responseBody);
+		
+		ObjectMapper objectMapper = new ObjectMapper();
+		JsonNode jsonNode = objectMapper.readTree(responseBody);
+		
+		
+		
+		return jsonNode.get("access_token").asText();
+	}
+	//액세스 토큰을 이용한 사용자 정보 받아오기
+	public KakaoUserInfo getKakaoUserInfo(String accessToken) throws JsonProcessingException {
+		
+		//1.헤더 생성
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("Authorization", "Bearer " + accessToken);
+		headers.add("Content-type", "application/x-www-form-urlencoded;charset=utf-8");
+		
+		//2.바디 생성안함. API 메뉴얼에서 필수가 아님.
+		
+		//3.헤더 + 바디로 엔티티 구성
+		HttpEntity<MultiValueMap<String, String>> userInfoKakaoRequest = new HttpEntity<>(headers);
+		
+		//4.Http 요청보내기
+		RestTemplate restTemplate = new RestTemplate();
+		
+		//5.Http 응답
+		ResponseEntity<String> responseEntity = restTemplate.exchange(userinfoUri, HttpMethod.POST, userInfoKakaoRequest, String.class);
+		
+		String responseBody = responseEntity.getBody();
+		
+		log.info("응답 사용자 정보 : " + responseBody);
+		
+		ObjectMapper objectMapper = new ObjectMapper();
+		JsonNode jsonNode = objectMapper.readTree(responseBody);
+		
+		//인증토큰을 이용한 카카오 사용자에 대한 정보를 받아옴
+		Long id = jsonNode.get("id").asLong();
+		String email = jsonNode.get("kakao_account").get("email").asText();
+		String nickname = jsonNode.get("properties").get("nickname").asText();
+		
+		return new KakaoUserInfo(id, nickname, email);
+	}
+	
+	//카카오 로그아웃 https://kapi.kakao.com/v1/user/logout 헤더는 있고 파라미터는 없는 경우
+	//헤더 Authorization: Bearer ${ACCESS_TOKEN}
+	public void kakaologout(String accessToken) throws JsonProcessingException {
+		
+		//http header 생성
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("Authorization", "Bearer " + accessToken);
+		headers.add("Content-type", "application/x-www-form-urlencoded;charset=utf-8");
+		
+		//http 요청작업
+		HttpEntity<MultiValueMap<String, String>> kakaoLogoutRequest = new HttpEntity<>(headers);
+		
+		//http 요청하기
+		RestTemplate restTemplate = new RestTemplate();
+		ResponseEntity<String> response = restTemplate.exchange(kakaologout, HttpMethod.POST, kakaoLogoutRequest, String.class);
+		
+		//리턴된 정보 : json포맷의 문자열
+		String responseBody = response.getBody();
+		log.info("responseBody:" + responseBody);
+		
+		//JSON문자열을 java객체로 역직렬화 하거나 java객체를 json으로 직렬화 할때 사용하는 jackson 라이브러리 클래스
+		//ObjectMapper 생성 비용이 비싸기때문에 bean/static으로 처리하는 것이 성능에 좋다.
+		ObjectMapper objectMapper = new ObjectMapper();
+		JsonNode jsonNode = objectMapper.readTree(responseBody);
+		
+		Long id = jsonNode.get("id").asLong();
+		
+		log.info("id : " + id);
+	}
+}
 ```
 </details>
 <details><summary>NaverLoginController.java
 </summary>
 
 ```java
-
-```
-</details>
-<details><summary>NaverLoginMapper.java
-</summary>
-
-```java
-
+@RequiredArgsConstructor
+@RequestMapping("/oauth2")
+@Slf4j
+@Controller
+public class NaverLoginController {
+	
+	private final NaverLoginService naverLoginService;
+	private final UserService userService;
+	
+	//스텝1
+	@GetMapping("naverlogin")
+	public String connect() throws UnsupportedEncodingException{
+		
+		String url = naverLoginService.getNaverAuthorizeUri();
+		
+		return "redirect:" + url;
+	}
+	
+	//스텝2
+	//callback 주소 생성작업 http://localhost:9090/oauth2/callback/naver
+	//api 요청 성공시 : http://콜백url/redirect?code={code값}&state
+	//
+	@GetMapping("/callback/naver")
+	public String callBack(NaverCallback callback, HttpSession session) throws Exception {
+		
+		if(callback.getError() != null) {
+			log.info(callback.getError_description());
+		}
+		//json포맷 응답데이터
+		String responseToken = naverLoginService.getNaverTokenUrl(callback);
+		
+		ObjectMapper objectMapper = new ObjectMapper();
+		NaverToken naverToken = objectMapper.readValue(responseToken, NaverToken.class);
+		
+		log.info("토큰정보 : " + naverToken.toString());
+		
+		//액세스토큰을 이용한 사용자 정보 받아오기
+		String responseUser = naverLoginService.getNaverUserByToken(naverToken);
+		NaverResponse naverResponse = objectMapper.readValue(responseUser, NaverResponse.class);
+		
+		log.info("사용자정보 : " + naverResponse.toString());
+		
+		String sns_email = naverResponse.getResponse().getEmail();
+		
+		if(naverResponse != null) {
+			session.setAttribute("naver_status", naverResponse);
+			session.setAttribute("accessToken", naverToken.getAccess_token());
+			
+			if(userService.existsUserInfo(sns_email) == null && userService.sns_user_check(sns_email) == null) {
+				SNSUserDto dto = new SNSUserDto();
+				dto.setId(naverResponse.getResponse().getId());
+				dto.setEmail(naverResponse.getResponse().getEmail());
+				dto.setName(naverResponse.getResponse().getName());
+				dto.setSns_type("naver");
+				
+				userService.sns_user_insert(dto);
+			}
+		}
+		
+		return "redirect:/";
+	}
+	
+	@GetMapping("/naverlogout")
+	public String naverlogout(HttpSession session) {
+		
+		String accessToken = (String) session.getAttribute("accessToken");
+		
+		naverLoginService.getNaverTokenDelete(accessToken);
+		
+		if(accessToken != null && !"".equals(accessToken)) {
+			session.removeAttribute("naver_status");
+			session.removeAttribute("accessToken");
+		}
+		
+		return "redirect:/";
+	}
+	
+}
 ```
 </details>
 <details><summary>NaverLoginService.java
 </summary>
 
 ```java
-
+@Slf4j
+@Service
+public class NaverLoginService {
+	
+	@Value("${naver.client.id}")
+	private String clientId;
+	
+	@Value("${naver.redirect.uri}")
+	private String redirectUri;
+	
+	@Value("${naver.client.secret}")
+	private String clientSecret;
+	
+	//https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=CLIENT_ID&state=STATE_STRING&redirect_uri=CALLBACK_URL
+	public String getNaverAuthorizeUri() throws UnsupportedEncodingException {
+		
+		UriComponents uriComponents = UriComponentsBuilder
+				.fromUriString("https://nid.naver.com/oauth2.0/authorize")
+				.queryParam("response_type", "code")
+				.queryParam("client_id", clientId)
+				.queryParam("state", URLEncoder.encode("1234", "UTF-8"))
+				.queryParam("redirect_uri", URLEncoder.encode(redirectUri, "UTF-8"))
+				.build();
+		
+		return uriComponents.toString();
+	}
+	
+	public String getNaverTokenUrl(NaverCallback callback) throws Exception {
+		
+		try {
+		
+		
+		//access token을 받기위한 요청 보내기 작업후 결과값이 json으로 응답
+		UriComponents uriComponents = UriComponentsBuilder
+				.fromUriString("https://nid.naver.com/oauth2.0/token")
+				.queryParam("grant_type", "authorization_code")
+				.queryParam("client_id", clientId)
+				.queryParam("client_secret", clientSecret)
+				.queryParam("code", callback.getCode())
+				.queryParam("state", URLEncoder.encode(callback.getState(), "UTF-8"))
+				.build();
+		
+		URL url = new URL(uriComponents.toString());
+		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+		conn.setRequestMethod("GET");
+		
+		int responseCode = conn.getResponseCode();
+		BufferedReader br;
+		
+		// 입력스트림작업.  
+		// conn.getInputStream() : 바이트스트림
+		// InputStreamReader클래스 : 바이트기반의 스트림을 문자기반스트림으로 변환하는 기능.
+		// BufferedReader : 버퍼기능제공 보조스트림
+		if(responseCode == 200) {
+			br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+		}else {
+			br = new BufferedReader(new InputStreamReader(conn.getErrorStream()));
+		}
+		
+		String inputLine;
+		StringBuffer response = new StringBuffer();
+		while((inputLine = br.readLine()) != null) {
+			response.append(inputLine);
+		}
+		
+		br.close();
+		log.info("응답데이터 : " + response.toString());
+		
+		return response.toString();
+		}catch (Exception e){
+			e.printStackTrace();
+		}
+		return null;
+	}
+	
+	// https://openapi.naver.com/v1/nid/me
+		/*
+		 접근 토큰(access token)을 전달하는 헤더
+	다음과 같은 형식으로 헤더 값에 접근 토큰(access token)을 포함합니다. 토큰 타입은 "Bearer"로 값이 고정되어 있습니다.
+	Authorization: {토큰 타입] {접근 토큰]
+		 */
+		
+	public String getNaverUserByToken(NaverToken naverToken) {
+		String accessToken = naverToken.getAccess_token();
+		String tokentype = naverToken.getToken_type();
+		
+		try {
+			URL url = new URL("https://openapi.naver.com/v1/nid/me");
+			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+			conn.setRequestMethod("GET");
+			conn.setRequestProperty("Authorization", tokentype + " " + accessToken);
+			
+			int responseCode = conn.getResponseCode();
+			BufferedReader br;
+			
+			if(responseCode == 200) {
+				br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+			}else {
+				br = new BufferedReader(new InputStreamReader(conn.getErrorStream()));
+			}
+			
+			String inputLine;
+			StringBuffer response = new StringBuffer();
+			while((inputLine = br.readLine()) != null) {
+				response.append(inputLine);
+			}
+			
+			br.close();
+			log.info("사용자정보 응답데이터 : " + response.toString());
+			
+			return response.toString();
+		}catch(Exception e){
+			e.printStackTrace();
+		}
+		return null;
+		
+	}
+	
+		public void getNaverTokenDelete(String access_token) {
+			
+			try {
+			
+			
+			//access token을 받기위한 요청 보내기 작업후 결과값이 json으로 응답
+			UriComponents uriComponents = UriComponentsBuilder
+					.fromUriString("https://nid.naver.com/oauth2.0/token")
+					.queryParam("grant_type", "delete")
+					.queryParam("client_id", clientId)
+					.queryParam("client_secret", clientSecret)
+					.queryParam("access_token", URLEncoder.encode(access_token, "UTF-8"))
+					.build();
+			
+			URL url = new URL(uriComponents.toString());
+			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+			conn.setRequestMethod("GET");
+			
+			int responseCode = conn.getResponseCode();
+			
+			log.info("상태코드 : " + responseCode);
+			
+			}catch (Exception e){
+				e.printStackTrace();
+			}
+		}
+}
 ```
 </details>
 <details><summary>UserMapper.xml
