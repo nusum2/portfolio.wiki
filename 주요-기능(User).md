@@ -1,6 +1,6 @@
 ## 🛠 User  
 
- 1. Login
+### 1. Login
     - 로그인 시 사용자가 입력한 아이디, 비밀번호와 DB에 저장된 값을 비교하여 일치하면 로그인
     - 로그인에 성공하면 session 생성 후 메인 페이지로 이동
     - 네이버, 카카오 로그인 버튼 클릭시 각각의 sns 계정으로 로그인
@@ -597,6 +597,24 @@ update user_t
 set u_lastlogin = now()
 where u_id = #{u_id}
 </update>
+
+<select id="existsUserInfo" resultType="String">
+select sns_login_type
+from user_t
+where u_email = #{sns_email}
+</select>
+
+<!-- sns 카카오, 네이버 사용자 중복체크 -->
+<select id="sns_user_check" parameterType="String" resultType="String">
+select email
+from sns_user_t
+where email = #{sns_email}
+</select>
+
+<insert id="sns_user_insert" parameterType="SNSUserDto">
+insert into sns_user_t (id, name, email, sns_type)
+values (#{id}, #{name}, #{email}, #{sns_type})
+</insert>
 </mapper>
 ```
 </details>
@@ -628,7 +646,7 @@ where u_id = #{u_id}
 <img src="https://github.com/user-attachments/assets/68e0be3a-6794-48be-87d1-66be9bf78014" width="800" height="550">
 </details>
 
- 2. ID 찾기
+### 2. ID 찾기
     - 이메일 입력 후 인증코드발송 버튼 클릭시 입력된 이메일로 인증코드 발송
     - 아이디 찾기 버튼 클릭시 사용자가 입력한 이름, 이메일, 인증코드를 DB와 세션에 저장된 값과 비교 후 일치하면 이메일로 아이디 발송 
     - 정상 진행 되었다면 아이디 찾기 버튼 클릭시 로그인 화면으로 리다이렉트도 같이 진행
@@ -936,7 +954,7 @@ and u_email = #{u_email}
 <p><img src="https://github.com/user-attachments/assets/ef953eb3-c0e1-4167-b7bb-97e5aaac399e" width="70%" height="60%"></p>
 </details>
 
- 3. 비밀번호 찾기
+### 3. 비밀번호 찾기
     - 이메일 입력 후 인증코드발송 버튼 클릭시 입력된 이메일로 인증코드 발송
     - 비밀번호 재설정 버튼 클릭시 사용자가 입력한 아이디, 이름, 이메일, 인증코드를 DB와 세션에 저장된 값과 비교 후 일치하면 임시 비밀번호 생성 후 이메일로 발송 
     - 사용자의 비밀번호를 생성된 임시 비밀번호로 변경 후 로그인 화면으로 리다이렉트
@@ -1123,7 +1141,7 @@ where u_id = #{u_id}
 <p><img src="https://github.com/user-attachments/assets/2190171f-179f-48c3-af73-0db7882bc939" width="70%" height="60%"></p>
 </details>
 
-4. 회원가입
+### 4. 회원가입
     - 아이디 입력 후 아이디 체크 버튼 클릭시 중복 유무 확인 후 사용가능, 사용불가능 텍스트 표시
     - 이메일 입력 후 인증코드 요청 클릭시 이메일로 인증코드 발송
     - 인증코드 입력란에 코드 입력 후 확인 버튼 클릭시 인증 확인 가능
@@ -1344,7 +1362,7 @@ VALUES(#{u_id}, #{u_password}, #{u_name}, #{u_email}, #{u_zipcode}, #{u_addr}, #
 <p><img src="https://github.com/user-attachments/assets/fb61d770-11d4-4e18-9587-72ce0bdc6d69" width="70%" height="60%"></p>
 </details>
 
- 5. Mypage
+### 5. Mypage
     - 로그인 상태에서만 조회, 수정 가능
     - 아이디, 이름은 수정 불가능
     - 이메일, 주소, 번호 수정 가능
@@ -1485,7 +1503,7 @@ where u_id = #{u_id}
 <p><img src="https://github.com/user-attachments/assets/5f0084dc-b334-47fd-b478-6ce74be7726a" width="70%" height="60%"></p>
 </details>
 
- 6. 비밀번호 변경
+### 6. 비밀번호 변경
     - 현재 비밀번호, 신규 비밀번호, 신규 비밀번호 확인 입력 
     - 현재 비밀번호가 DB에 저장된 값과 일치하고 신규 비밀번호와 신규 비밀번호 확인에 입력한 값이 일치하면 비밀번호 변경
 
@@ -1621,7 +1639,7 @@ where u_id = #{u_id}
 <p><img src="https://github.com/user-attachments/assets/aa307397-190f-4216-bddc-fbc07233517c" width="70%" height="60%"></p>
 </details>
 
- 7. 회원탈퇴
+### 7. 회원탈퇴
     - 현재 로그인한 계정의 비밀번호와 사용자가 입력한 비밀번호가 일치할 시 회원탈퇴 진행
     - 회원탈퇴 성공시 메인 페이지로 리다이렉트 
  
