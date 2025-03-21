@@ -25,9 +25,13 @@
     <a class="p-2 text-dark" th:href="@{/user/logout}">로그아웃</a>
     </th:block>
     <th:block th:if="${session.kakao_status != null}">
+    <span th:text="${session.kakao_status.nickname}"></span>
+    <span>[[${session.kakao_status.email}]]</span>
     <a class="p-2 text-dark" th:href="@{/oauth2/kakaologout}">로그아웃</a>
     </th:block>
     <th:block th:if="${session.naver_status != null}">
+    <span th:text="${session.naver_status.Response.name}"></span>
+    <span>[[${session.naver_status.Response.email}]]</span>
     <a class="p-2 text-dark" th:href="@{/oauth2/naverlogout}">로그아웃</a>
     </th:block>
     <th:block th:if="${session.login_status != null or session.kakao_status != null or session.naver_status != null}">
