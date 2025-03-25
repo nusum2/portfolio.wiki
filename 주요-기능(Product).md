@@ -1,12 +1,13 @@
 ## 🛠 Product  
 
 ### 1. 상품 목록
-- 관리자 페이지에서 등록한 상품들의 목록을 보여줌
+- 상품 카테고리를 클릭하면 해당 카테고리에 포함된 상품들의 목록을 보여줌
 - 구매하기 버튼을 누르면 바로 구매 페이지로 이동
-- 장바구니 버튼을 누르면 수량을 정할 수 있는 소형 모달창을 띄움
-- 구매하기 버튼을 누르면 구매 페이지로 이동 후 입력한 수량을 표기해줌
-- 장바구니 버튼을 누르면 입력한 수량을 장바구니에 저장
-- 상품을 클릭하면 상품 상세 페이지로 이동
+- 장바구니 버튼을 누르면 수량을 정할 수 있는 모달창을 띄움
+- 구매하기 버튼을 누르면 입력한 수량 데이터와 함께 구매 페이지로 이동
+- 장바구니 버튼을 누르면 입력한 수량을 장바구니에 등록 후 장바구니 페이지로 이동할 것인지 물어보는 알림창 띄움
+- 상품 이름이나 사진을 클릭하면 상품 상세 페이지로 이동
+- 구매, 장바구니는 로그인 시 사용 가능
 
 ### 💻 Code
 <details><summary>ProductController.java
@@ -169,7 +170,7 @@ where pro_num = #{pro_num}
 		//modal 2
 		$("button[name='btn_cart_add']").on("click", function() {
 
-			if(loginStatus == null || kakaoStatus == null || naverStatus == null) {
+			if(loginStatus == null && kakaoStatus == null && naverStatus == null) {
 				alert("로그인 후 이용해주세요.");
 				return false;
 			}else{
@@ -186,7 +187,7 @@ where pro_num = #{pro_num}
 		//구매하기
 		$("button[name='btn_direct_order']").on("click", function(){
 
-			if(loginStatus == null || kakaoStatus == null || naverStatus == null) {
+			if(loginStatus == null && kakaoStatus == null && naverStatus == null) {
 				alert("로그인 후 이용해주세요.");
 				return false;
 			}else{
@@ -201,7 +202,7 @@ where pro_num = #{pro_num}
 		//modal 구매하기
 		$("#order_process_popup_2").on("click", "button#btn_direct_buy", function(){
 
-			if(loginStatus == null || kakaoStatus == null || naverStatus == null) {
+			if(loginStatus == null && kakaoStatus == null && naverStatus == null) {
 				alert("로그인 후 이용해주세요.");
 				return false;
 			}else{
@@ -216,7 +217,7 @@ where pro_num = #{pro_num}
 		//장바구니 추가 modal2 pro_info_2.html id="btn_cart_add"
 		$("#order_process_popup_2").on("click", "button#btn_cart_add" ,function() {
 			
-			if(loginStatus == null || kakaoStatus == null || naverStatus == null) {
+			if(loginStatus == null && kakaoStatus == null && naverStatus == null) {
 				alert("로그인 후 이용해주세요.");
 				return false;
 			}else{
@@ -260,7 +261,8 @@ where pro_num = #{pro_num}
 <details><summary>Image
 </summary>
 
-<p><img src="" width="70%" height="60%"></p>
-<p><img src="" width="70%" height="60%"></p>
-<p><img src="" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/51dc6ba5-4528-423f-a201-c058cd1de848" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/dc4369c7-0df3-48db-96a9-ccd604ee5794" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/3500357a-4a58-4043-ad9f-d84db62bd875" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/3ad38e6e-6811-4755-bdd7-78dafd8a3e4c" width="70%" height="60%"></p>
 </details>
