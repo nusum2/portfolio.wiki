@@ -36,23 +36,15 @@ public class OrderController {
 	@GetMapping("/orderinfo")
 	public String orderinfo(@RequestParam(value = "type", defaultValue = "direct") String type, CartVO vo, Model model, HttpSession session) throws Exception {
 		
-		//로그인
-		String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
-		vo.setU_id(u_id);
-		//카카오 로그인
-		String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
-		vo.setKakao_id(kakao_id);
-		//네이버 로그인
-		String naver_id = ((Response) session.getAttribute("naver_status")).getName();
-		vo.setNaver_id(naver_id);
-		
 		if(!type.equals("cartorder")) {
 			//장바구니 저장
 			cartService.cart_add(vo);
 		}
 		//일반회원 로그인시
 		if(session.getAttribute("login_status") != null) {
-			
+		//로그인
+		String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+		vo.setU_id(u_id);
 		//주문내역
 		List<CartProductVO> cart_list = cartService.cart_list(u_id);
 		//장바구니 주문가격 총합계
@@ -70,7 +62,9 @@ public class OrderController {
 		
 		//카카오 로그인시
 		}else if(session.getAttribute("kakao_status") != null) {
-			
+			//카카오 로그인
+			String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
+			vo.setKakao_id(kakao_id);
 			//주문내역
 			List<CartProductVO> cart_list = cartService.cart_list_kakao(kakao_id);
 			//장바구니 주문가격 총합계
@@ -88,6 +82,9 @@ public class OrderController {
 		
 		//네이버 로그인시
 		}else if(session.getAttribute("naver_status") != null) {
+			//네이버 로그인
+			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			vo.setNaver_id(naver_id);
 			//주문내역
 			List<CartProductVO> cart_list = cartService.cart_list_naver(naver_id);
 			//장바구니 주문가격 총합계
@@ -128,28 +125,25 @@ public class OrderController {
 		log.info("주문정보: " + vo);
 		log.info("입금은행: " + pay_nobank);
 		log.info(("예금주:" + pay_nobank_user));
-		
-		String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
-		vo.setU_id(u_id);
-		
-		String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
-		vo.setKakao_id(kakao_id);
-		
-		String naver_id = ((Response) session.getAttribute("naver_status")).getName();
-		vo.setNaver_id(naver_id);
-		
+
 		//일반회원 로그인시
 		if(session.getAttribute("login_status") != null) {
+			String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+			vo.setU_id(u_id);
 			//결제정보
 			String payinfo = pay_nobank + "/" + pay_nobank_user;
 			orderService.order_process(vo, u_id, "무통장입금", "미납", payinfo);
 		//카카오 로그인시	
 		}else if(session.getAttribute("kakao_status") != null) {
+			String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
+			vo.setKakao_id(kakao_id);
 			//결제정보
 			String payinfo = pay_nobank + "/" + pay_nobank_user;
 			orderService.order_process_kakao(vo, kakao_id, "무통장입금", "미납", payinfo);
 		//네이버 로그인시
 		}else if(session.getAttribute("naver_status") != null) {
+			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			vo.setNaver_id(naver_id);
 			//결제정보
 			String payinfo = pay_nobank + "/" + pay_nobank_user;
 			orderService.order_process_naver(vo, naver_id, "무통장입금", "미납", payinfo);
@@ -495,7 +489,7 @@ $(document).ready(function(){
 ### 2. 카카오페이 결제
 - 주문정보 페이지에서 카카오페이 체크후 결제버튼 클릭시 진행
 - 결제 확인, 취소, 실패시 화면에 출력
-- 결제 확인시 
+- 결제 확인시 주문완료 페이지로 이동, 취소, 실패시 장바구니 목록으로 이동
 
 ### 💻 Code
 <details><summary>OrderController.java
