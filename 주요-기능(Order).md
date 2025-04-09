@@ -492,84 +492,318 @@ $(document).ready(function(){
 - 결제 확인시 주문완료 페이지로 이동, 취소, 실패시 장바구니 목록으로 이동
 
 ### 💻 Code
-<details><summary>OrderController.java
+<details><summary>KakaopayController.java
 </summary>
 
 ```java
-@RequestMapping("/order/*")
 @RequiredArgsConstructor
 @Slf4j
+@RequestMapping("/kakao/*")
 @Controller
-public class OrderController {
-	
-	private final OrderService orderService;
+public class KakaopayController {
+
+	private final KakaopayService kakaopayService;
 	private final CartService cartService;
-	private final UserService userService;
-	private final PayInfoService payInfoService;
+	private final OrderService orderService;
 	
-	//1.pro_list.html 구매하기 2.pro_detail.html 구매하기 3.장바구니 구매하기
-	//1,2번은 cartvo 사용 3번은 미사용, 사용시 에러 발생
+	private OrderVO vo;
+	private String u_id;
+	private String kakao_id;
+	private String naver_id;
 	
-	//상품이미지 업로드 경로
-	@Value("${file.product.image.dir}")
-	private String uploadPath;	
-        
-        
+	@GetMapping("/kakaoPayRequest")
+	public void kakaoPayRequest() {
+
+	}
+	
+	
+	@ResponseBody
+	@GetMapping(value =  "/kakaoPay")
+	public ReadyResponse kakaoPay(OrderVO vo, HttpSession session) {
+		
+		//1)결제준비요청(ready)
+		/*
+		String partnerOrderId, String partnerUserId, String itemName, int quantity, 
+    		int totalAmount, int taxFreeAmount, int vatAmount
+		*/
+		
+		//일반회원 로그인시
+		if(session.getAttribute("login_status") != null) {
+			String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+			this.u_id = u_id;
+			List<CartProductVO> cart_list = cartService.cart_list(u_id);
+			
+			String itemName = "";
+			int quantity = 0;
+			int totalAmount = 0;
+			int taxFreeAmount = 0;
+			int vatAmount = 0;
+			
+			for(int i=0; i<cart_list.size(); i++) {
+				itemName += cart_list.get(i).getPro_name() + "/";
+				quantity += cart_list.get(i).getCart_amount();
+				totalAmount += cart_list.get(i).getPro_disprice() * cart_list.get(i).getCart_amount();
+			}
+			
+			String partnerOrderId = u_id;
+			String partnerUserId = u_id;
+			
+			
+			ReadyResponse readyResponse = kakaopayService.ready(partnerOrderId, partnerUserId, itemName, quantity, 
+					totalAmount, taxFreeAmount, vatAmount);
+			
+			log.info("응답데이터: " + readyResponse);
+			this.vo = vo;
+			
+			return readyResponse;
+		//카카오 로그인시	
+		}else if(session.getAttribute("kakao_status") != null) {
+			String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
+			this.u_id = kakao_id;
+			List<CartProductVO> cart_list = cartService.cart_list_kakao(kakao_id);
+			
+			String itemName = "";
+			int quantity = 0;
+			int totalAmount = 0;
+			int taxFreeAmount = 0;
+			int vatAmount = 0;
+			
+			for(int i=0; i<cart_list.size(); i++) {
+				itemName += cart_list.get(i).getPro_name() + "/";
+				quantity += cart_list.get(i).getCart_amount();
+				totalAmount += cart_list.get(i).getPro_disprice() * cart_list.get(i).getCart_amount();
+			}
+			
+			String partnerOrderId = kakao_id;
+			String partnerUserId = kakao_id;
+			
+			
+			ReadyResponse readyResponse = kakaopayService.ready(partnerOrderId, partnerUserId, itemName, quantity, 
+					totalAmount, taxFreeAmount, vatAmount);
+			
+			log.info("응답데이터: " + readyResponse);
+			this.vo = vo;
+			
+			return readyResponse;
+		//네이버 로그인시	
+		}else if(session.getAttribute("naver_status") != null) {
+			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			this.u_id = naver_id;
+			List<CartProductVO> cart_list = cartService.cart_list_naver(naver_id);
+			
+			String itemName = "";
+			int quantity = 0;
+			int totalAmount = 0;
+			int taxFreeAmount = 0;
+			int vatAmount = 0;
+			
+			for(int i=0; i<cart_list.size(); i++) {
+				itemName += cart_list.get(i).getPro_name() + "/";
+				quantity += cart_list.get(i).getCart_amount();
+				totalAmount += cart_list.get(i).getPro_disprice() * cart_list.get(i).getCart_amount();
+			}
+			
+			String partnerOrderId = naver_id;
+			String partnerUserId = naver_id;
+			
+			
+			ReadyResponse readyResponse = kakaopayService.ready(partnerOrderId, partnerUserId, itemName, quantity, 
+					totalAmount, taxFreeAmount, vatAmount);
+			
+			log.info("응답데이터: " + readyResponse);
+			this.vo = vo;
+			
+			return readyResponse;
+		}
+		
+		return null;
+		
+	}
+	
+	//성공
+	@GetMapping("/approval")
+	public void approval(String pg_token, HttpSession session) {
+		log.info("pg_token: " + pg_token);
+		
+		if(session.getAttribute("login_status") != null) {
+			//2)결제승인요청
+			String approveResponse = kakaopayService.approve(pg_token);
+			
+			//주문정보저장
+			
+			log.info("최종결과: " + approveResponse);
+			//aid값이 존재하면
+			
+			//트랜잭션으로 처리 : 주문테이블, 주문상세테이블, 결제테이블, 장바구니 비우기
+			if(approveResponse.contains("aid")) {
+				orderService.order_process(vo, u_id, "kakaopay", "완료", "kakaopay");
+			}
+		}else if(session.getAttribute("kakao_status") != null) {
+			//2)결제승인요청
+			String approveResponse = kakaopayService.approve(pg_token);
+			
+			//주문정보저장
+			
+			log.info("최종결과: " + approveResponse);
+			//aid값이 존재하면
+			
+			//트랜잭션으로 처리 : 주문테이블, 주문상세테이블, 결제테이블, 장바구니 비우기
+			if(approveResponse.contains("aid")) {
+				orderService.order_process_kakao(vo, kakao_id, "kakaopay", "완료", "kakaopay");
+			}
+		}else if(session.getAttribute("naver_status") != null) {
+			//2)결제승인요청
+			String approveResponse = kakaopayService.approve(pg_token);
+			
+			//주문정보저장
+			
+			log.info("최종결과: " + approveResponse);
+			//aid값이 존재하면
+			
+			//트랜잭션으로 처리 : 주문테이블, 주문상세테이블, 결제테이블, 장바구니 비우기
+			if(approveResponse.contains("aid")) {
+				orderService.order_process_kakao(vo, naver_id, "kakaopay", "완료", "kakaopay");
+			}
+		}
+				
+	}
+	
+	//취소
+	@GetMapping("/cancel")
+	public void cancel() {
+		
+		
+	}
+	
+	//실패
+	@GetMapping("/fail")
+	public void fail() {
+		
+		
+	}
 }
 ```
 </details>
-<details><summary>OrderMapper.java
-</summary>
-
-```java
-public interface OrderMapper {        
-
-        
-}
-```
-</details>
-<details><summary>OrderService.java
+<details><summary>KakaopayService.java
 </summary>
 
 ```java
 @Slf4j
-@RequiredArgsConstructor
 @Service
-public class OrderService {
-	
-	private final OrderMapper orderMapper;
-	private final PayInfoMapper payInfoMapper;
-	private final CartMapper cartMapper;
+public class KakaopayService {
+    @Value("${kakaopay.api.secret.key}")
+    private String kakaopaySecretKey;
+
+    @Value("${cid}")
+    private String cid;
+
+    @Value("${approval}")
+    private String approval;
+    
+    @Value("${cancel}")
+    private String cancel;
+    
+    @Value("${fail}")
+    private String fail;
+
+    private String tid;
+    
+    private String partnerOrderId;
+    
+    private String partnerUserId;
+    
+    //1)결제준비요청(ready)
+    public ReadyResponse ready(String partnerOrderId, String partnerUserId, String itemName, int quantity, 
+    		int totalAmount, int taxFreeAmount, int vatAmount) {
+    	
+    	// Request header
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Authorization", "SECRET_KEY " + kakaopaySecretKey);
+		headers.set("Content-type", "application/json;charset=utf-8");
+
+        // Request param 빌더 패턴
+        ReadyRequest readyRequest = ReadyRequest.builder()
+                .cid(cid)
+                .partnerOrderId(partnerOrderId)
+                .partnerUserId(partnerUserId)
+                .itemName(itemName)
+                .quantity(quantity)
+                .totalAmount(totalAmount)
+                .taxFreeAmount(taxFreeAmount)
+                .vatAmount(vatAmount)
+                .approvalUrl(approval) //성공 카카오 서버에서 이 주소를 찾아옴
+                .cancelUrl(cancel) //취소
+                .failUrl(fail) //실패
+                .build();
+
+        // Send reqeust
+        HttpEntity<ReadyRequest> entityMap = new HttpEntity<>(readyRequest, headers);
+        ResponseEntity<ReadyResponse> response = new RestTemplate().postForEntity(
+                "https://open-api.kakaopay.com/online/v1/payment/ready",
+                entityMap,
+                ReadyResponse.class
+        );
+        ReadyResponse readyResponse = response.getBody();
         
+        log.info("응답데이터: " + readyResponse);
+
+        // 주문번호와 TID를 매핑해서 저장해놓는다.
+        // Mapping TID with partner_order_id then save it to use for approval request.
+        this.tid = readyResponse.getTid(); //전역변수로 작업
         
+        this.partnerOrderId = partnerOrderId;
+        this.partnerUserId = partnerUserId;
+        
+        return readyResponse;
+    }
+    
+    //결제승인요청
+    public String approve(String pgToken) {
+        // ready할 때 저장해놓은 TID로 승인 요청
+        // Call “Execute approved payment” API by pg_token, TID mapping to the current payment transaction and other parameters.
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Authorization", "SECRET_KEY " + kakaopaySecretKey);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Request param
+        ApproveRequest approveRequest = ApproveRequest.builder()
+                .cid(cid)
+                .tid(tid)
+                .partnerOrderId(partnerOrderId)
+                .partnerUserId(partnerUserId)
+                .pgToken(pgToken)
+                .build();
+
+        // Send Request
+        HttpEntity<ApproveRequest> entityMap = new HttpEntity<>(approveRequest, headers);
+        try {
+            ResponseEntity<String> response = new RestTemplate().postForEntity(
+                    "https://open-api.kakaopay.com/online/v1/payment/approve",
+                    entityMap,
+                    String.class
+            );
+
+            // 승인 결과를 저장한다.
+            // save the result of approval
+            String approveResponse = response.getBody();
+            return approveResponse;
+        } catch (HttpStatusCodeException ex) {
+            return ex.getResponseBodyAsString();
+        }
+    }
 }
 ```
 </details>
-<details><summary>OrderMapper.xml
-</summary>
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.food.basic.order.OrderMapper">
-
-</mapper>
-```
-</details>
-<details><summary>.html script
-</summary>
-
-```js
-
-```
-</details>
-
 
 ### 📺 View
 
 <details><summary>Image
 </summary>
 
-<p><img src="" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/0075ac26-03ac-418f-b962-60d9864b3862" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/8a992e86-c536-428e-b486-168b825d16ae" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/bb1f5912-2e9c-4c5a-8442-1bfb48f2c306" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/401b05b4-196d-4a00-89be-a354eb802dc3" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/66fc64a7-86ff-4340-8881-a5b810c78871" width="70%" height="60%"></p>
 </details>
 
