@@ -807,3 +807,72 @@ public class KakaopayService {
 <p><img src="https://github.com/user-attachments/assets/66fc64a7-86ff-4340-8881-a5b810c78871" width="70%" height="60%"></p>
 </details>
 
+### 3. 주문완료 페이지
+- 결제 완료시 해당 페이지로 이동
+- 주문내역, 장바구니 버튼 클릭시 해당 페이지들로 이동
+- 쇼핑 계속하기 버튼 클릭시 메인 페이지로 이동 
+
+### 💻 Code
+<details><summary>OrderController.java
+</summary>
+
+```java
+@RequestMapping("/order/*")
+@RequiredArgsConstructor
+@Slf4j
+@Controller
+public class OrderController {
+	
+	private final OrderService orderService;
+	private final CartService cartService;
+	private final UserService userService;
+	private final PayInfoService payInfoService;
+	
+	//1.pro_list.html 구매하기 2.pro_detail.html 구매하기 3.장바구니 구매하기
+	//1,2번은 cartvo 사용 3번은 미사용, 사용시 에러 발생
+	
+	//상품이미지 업로드 경로
+	@Value("${file.product.image.dir}")
+	private String uploadPath;	
+        
+        //주문완료
+	@GetMapping("/ordercomplete")
+	public void ordercomplete() throws Exception {
+		
+	}
+}
+```
+</details>
+<details><summary>ordercomplete.html script
+</summary>
+
+```js
+<script>
+	$(document).ready(function(){
+      //주문내역
+      $("button#btn_order_history").on("click", function(){
+        location.href = "/order/order_history";
+      });
+      
+      //장바구니로
+      $("button#btn_cart_page").on("click", function(){
+        location.href = "/cart/cart_list";
+      });
+
+      //쇼핑 계속하기
+      $("button#btn_shopping_continue").on("click", function(){
+        location.href = "/";
+      });
+});
+</script>
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="https://github.com/user-attachments/assets/88a7ee84-5daa-4a43-b382-1d5110b2d9b8" width="70%" height="60%"></p>
+</details>
