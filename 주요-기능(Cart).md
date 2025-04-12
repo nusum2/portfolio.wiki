@@ -35,7 +35,7 @@ public class CartController {
 			String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
 			vo.setKakao_id(kakao_id);
 		}else if(session.getAttribute("naver_status") != null) {
-			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			String naver_id = ((NaverResponse) session.getAttribute("naver_status")).getResponse().getName();
 			vo.setNaver_id(naver_id);
 		}
 		
@@ -67,7 +67,7 @@ public class CartController {
 			
 			model.addAttribute("cart_list", cart_list);
 		}else if(session.getAttribute("naver_status") != null) {
-			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			String naver_id = ((NaverResponse) session.getAttribute("naver_status")).getResponse().getName();
 			log.info("네이버 아이디 : " + naver_id);
 			
 			List<CartProductVO> cart_list = cartService.cart_list_naver(naver_id);
@@ -118,7 +118,7 @@ public class CartController {
 			cartService.cart_empty_kakao(kakao_id);
 		//네이버 로그인시	
 		}else if(session.getAttribute("naver_status") != null) {
-			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			String naver_id = ((NaverResponse) session.getAttribute("naver_status")).getResponse().getName();
 			cartService.cart_empty_naver(naver_id);
 		}
 		
