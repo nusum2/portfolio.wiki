@@ -83,7 +83,7 @@ public class OrderController {
 		//네이버 로그인시
 		}else if(session.getAttribute("naver_status") != null) {
 			//네이버 로그인
-			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			String naver_id = ((NaverResponse) session.getAttribute("naver_status")).getResponse().getName();
 			vo.setNaver_id(naver_id);
 			//주문내역
 			List<CartProductVO> cart_list = cartService.cart_list_naver(naver_id);
@@ -142,7 +142,7 @@ public class OrderController {
 			orderService.order_process_kakao(vo, kakao_id, "무통장입금", "미납", payinfo);
 		//네이버 로그인시
 		}else if(session.getAttribute("naver_status") != null) {
-			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			String naver_id = ((NaverResponse) session.getAttribute("naver_status")).getResponse().getName();
 			vo.setNaver_id(naver_id);
 			//결제정보
 			String payinfo = pay_nobank + "/" + pay_nobank_user;
@@ -929,7 +929,7 @@ public class OrderController {
 			log.info("리스트 : " + order_history);
 		//네이버 로그인시	
 		}else if(session.getAttribute("naver_status") != null) {
-			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			String naver_id = ((NaverResponse) session.getAttribute("naver_status")).getResponse().getName();
 			List<OrderHistoryVO> order_history = orderService.order_history_naver(naver_id);
 			order_history.forEach(vo -> vo.setPro_up_folder(vo.getPro_up_folder().replace("\\", "/")));
 			//페이징
