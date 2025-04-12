@@ -878,7 +878,7 @@ public class OrderController {
 </details>
 
 ### 4. 주문내역 페이지
-- 현재 로그인한 아이디의 주문내역을 리스트로 보여준다.
+- 현재 로그인한 아이디의 주문내역을 보여준다.
 - 자세히 버튼 클릭시 주문 상세 정보와 결제 정보가 담긴 모달을 띄워준다.
 - 쇼핑 계속하기 버튼 클릭시 메인페이지로 이동한다. 
 
@@ -905,7 +905,71 @@ public class OrderController {
 	@Value("${file.product.image.dir}")
 	private String uploadPath;	
         
-        
+        //주문내역
+	@GetMapping("/order_history")
+	public void order_history(HttpSession session, Model model) throws Exception {
+		
+		//일반회원 로그인시
+		if(session.getAttribute("login_status") != null) {
+			String u_id = ((UserVO) session.getAttribute("login_status")).getU_id();
+			List<OrderHistoryVO> order_history = orderService.order_history(u_id);
+			order_history.forEach(vo -> vo.setPro_up_folder(vo.getPro_up_folder().replace("\\", "/")));
+			//페이징
+			model.addAttribute("order_history", order_history);
+			
+			log.info("리스트 : " + order_history);
+		//카카오 로그인시
+		}else if(session.getAttribute("kakao_status") != null) { 
+			String kakao_id = ((KakaoUserInfo) session.getAttribute("kakao_status")).getNickname();
+			List<OrderHistoryVO> order_history = orderService.order_history_kakao(kakao_id);
+			order_history.forEach(vo -> vo.setPro_up_folder(vo.getPro_up_folder().replace("\\", "/")));
+			//페이징
+			model.addAttribute("order_history", order_history);
+			
+			log.info("리스트 : " + order_history);
+		//네이버 로그인시	
+		}else if(session.getAttribute("naver_status") != null) {
+			String naver_id = ((Response) session.getAttribute("naver_status")).getName();
+			List<OrderHistoryVO> order_history = orderService.order_history_naver(naver_id);
+			order_history.forEach(vo -> vo.setPro_up_folder(vo.getPro_up_folder().replace("\\", "/")));
+			//페이징
+			model.addAttribute("order_history", order_history);
+			
+			log.info("리스트 : " + order_history);
+			
+		}
+				
+	}
+	
+	//주문내역상세
+	@GetMapping("/order_history_detail")
+	public ResponseEntity<Map<String, Object>> order_history_detail(Long ord_code) throws Exception {
+		ResponseEntity<Map<String, Object>> entity = null;
+		
+		Map<String, Object> map = new HashMap<>();
+		
+		//주문자정보
+		OrderHistoryVO vo = orderService.order_info(ord_code);
+		map.put("ord_basic", vo);
+		
+		//주문상품정보
+		List<OrderHistoryVO> ord_product_list = orderService.order_history_detail(ord_code);
+		
+		// 클라이언트에 \를 /로 변환하여, model작업전에 처리함.  2024\07\01 -> 2024/07/01
+		ord_product_list.forEach(ord_pro -> {
+			ord_pro.setPro_up_folder(ord_pro.getPro_up_folder().replace("\\", "/"));
+		});
+		
+		map.put("ord_pro_list", ord_product_list);
+		
+		//결제정보
+		PayInfoVO p_vo = payInfoService.ord_pay_info(ord_code);
+		map.put("payinfo", p_vo);
+				
+		entity = new ResponseEntity<Map<String,Object>>(map, HttpStatus.OK);
+		
+		return entity;
+	}
 }
 ```
 </details>
@@ -915,7 +979,21 @@ public class OrderController {
 ```java
 public interface OrderMapper {        
 
-        
+        //주문내역
+	List<OrderHistoryVO> order_history(String u_id);
+	
+	//카카오 주문내역
+	List<OrderHistoryVO> order_history_kakao(String kakao_id);
+	
+	//네이버 주문내역
+	List<OrderHistoryVO> order_history_naver(String naver_id);
+	
+	//주문자정보
+	OrderHistoryVO order_info(Long ord_code);
+	
+	//주문내역상세
+	List<OrderHistoryVO> order_history_detail(Long ord_code);
+	
 }
 ```
 </details>
@@ -932,7 +1010,30 @@ public class OrderService {
 	private final PayInfoMapper payInfoMapper;
 	private final CartMapper cartMapper;
         
-        
+        public List<OrderHistoryVO> order_history(String u_id) {
+		
+		return orderMapper.order_history(u_id);
+	}
+	
+	public List<OrderHistoryVO> order_history_kakao(String kakao_id) {
+		
+		return orderMapper.order_history(kakao_id);
+	}
+
+	public List<OrderHistoryVO> order_history_naver(String naver_id) {
+	
+		return orderMapper.order_history(naver_id);
+	}
+	
+	public OrderHistoryVO order_info(Long ord_code) {
+		
+		return orderMapper.order_info(ord_code);
+	}
+	
+	public List<OrderHistoryVO> order_history_detail(Long ord_code) {
+		
+		return orderMapper.order_history_detail(ord_code);
+	}
 }
 ```
 </details>
@@ -943,15 +1044,253 @@ public class OrderService {
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.food.basic.order.OrderMapper">
+<select id="order_history_detail" parameterType="Long" resultType="com.food.basic.order.OrderHistoryVO">
+select ot.ord_code, ot.pro_num, ot.dt_amount, ot.dt_price, p.pro_name, p.pro_up_folder, p.pro_img
+from ordt_t ot 
+inner join product_t p
+on ot.pro_num = p.pro_num
+where ot.ord_code = #{ord_code}
+</select>
 
+<select id="order_history" parameterType="String" resultType="com.food.basic.order.OrderHistoryVO">
+select o.ord_code, o.u_id, o.ord_name, o.ord_zip_code, o.ord_addr, o.ord_deaddr, o.ord_phone, o.ord_price, o.ord_desc, o.ord_regdate,
+ot.pro_num, ot.dt_amount, ot.dt_price,
+p.pro_name, p.pro_up_folder, p.pro_img, p.pro_disprice
+from order_t o 
+inner join ordt_t ot
+on o.ord_code = ot.ord_code
+inner join product_t p
+on ot.pro_num = p.pro_num
+where o.u_id = #{u_id}
+order by o.ord_code desc
+</select>
+
+<select id="order_history_kakao" parameterType="String" resultType="com.food.basic.order.OrderHistoryVO">
+select o.ord_code, o.kakao_id, o.ord_name, o.ord_zip_code, o.ord_addr, o.ord_deaddr, o.ord_phone, o.ord_price, o.ord_desc, o.ord_regdate,
+ot.pro_num, ot.dt_amount, ot.dt_price,
+p.pro_name, p.pro_up_folder, p.pro_img, p.pro_disprice
+from order_t o 
+inner join ordt_t ot
+on o.ord_code = ot.ord_code
+inner join product_t p
+on ot.pro_num = p.pro_num
+where o.kakao_id = #{kakao_id}
+order by o.ord_code desc
+</select>
+
+<select id="order_history_naver" parameterType="String" resultType="com.food.basic.order.OrderHistoryVO">
+select o.ord_code, o.naver_id, o.ord_name, o.ord_zip_code, o.ord_addr, o.ord_deaddr, o.ord_phone, o.ord_price, o.ord_desc, o.ord_regdate,
+ot.pro_num, ot.dt_amount, ot.dt_price,
+p.pro_name, p.pro_up_folder, p.pro_img, p.pro_disprice
+from order_t o 
+inner join ordt_t ot
+on o.ord_code = ot.ord_code
+inner join product_t p
+on ot.pro_num = p.pro_num
+where o.naver_id = #{naver_id}
+order by o.ord_code desc
+</select>
 </mapper>
 ```
 </details>
-<details><summary>.html script
+<details><summary>PayInfoMapper.java
+</summary>
+
+```java
+public interface PayInfoMapper {        
+
+	//결제내용
+	PayInfoVO ord_pay_info(Long ord_code);	
+}
+```
+</details>
+<details><summary>PayInfoService.java
+</summary>
+
+```java
+@Slf4j
+@RequiredArgsConstructor
+@Service
+public class PayInfoService {
+	
+	private final PayInfoMapper payInfoMapper;
+	
+	public PayInfoVO ord_pay_info(Long ord_code) {
+		
+		return payInfoMapper.ord_pay_info(ord_code);
+		
+	}
+        
+        
+}
+```
+</details>
+<details><summary>PayInfoMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.payinfo.PayInfoMapper">
+<select id="ord_pay_info" parameterType="Long" resultType="PayInfoVO">
+select p_id, ord_code, u_id, paymethod, p_disprice, p_status, payinfo, p_date
+from payinfo
+where ord_code = #{ord_code}
+</select>
+</mapper>
+```
+</details>
+<details><summary>order_history.html script
 </summary>
 
 ```js
+<script src="https://code.jquery.com/ui/1.13.3/jquery-ui.js"></script>
+<script th:inline="javascript">
+  
+	$(document).ready(function(){
 
+    var loginStatus = /*[[${session.login_status}]]*/;
+    var kakaoStatus = /*[[${session.kakao_status}]]*/;
+    var naverStatus = /*[[${session.naver_status}]]*/;
+      
+      //쇼핑 계속하기
+      $("button#btn_shopping_continue").on("click", function(){
+        location.href = "/";
+      });
+
+
+
+      //주문내역 버튼 클릭시 name="btn_order_info"
+	  $("button[name='btn_order_info']").on("click", function(){
+      ord_code = $(this).data("ord_code");
+      
+      order_detail_info();
+      });
+      
+      function order_detail_info() {
+        //주문상세정보 id="order_history_detail_info_popup"
+      $("#order_history_detail_info_popup").modal('show');
+      //$("popup_info").load("/admin/order/order_detail_info?ord_code=" + ord_code);
+      if(loginStatus != null) {
+        $.ajax({
+          url : '/order/order_history_detail',
+          type : 'get',
+          data : {ord_code : ord_code},
+          dataType : 'json',
+          success : function(result) {
+            console.log(result);
+    
+            // 주문자(수령인) 
+            $("#ord_name").val(result.ord_basic.ord_name);
+            $("#ord_phone").val(result.ord_basic.ord_phone);
+            $("#sample2_postcode").val(result.ord_basic.ord_zip_code);
+            $("#sample2_address").val(result.ord_basic.ord_addr);
+            $("#sample2_detailAddress").val(result.ord_basic.ord_deaddr);
+            $("#ord_desc").val(result.ord_basic.ord_desc);
+            
+            
+            // 주문상품정보
+            print_order_product_info(result.ord_pro_list, $("#order_product_info"), $("#order-product-template"));
+      
+            console.log(result.payinfo.paymethod);
+        
+            // 결제정보
+            $("#paymethod").val(result.payinfo.paymethod);
+            $("#p_disprice").val(result.payinfo.p_disprice);
+            $("#u_id").val(result.payinfo.u_id);
+            $("#payinfo").val(result.payinfo.payinfo);
+            $("#p_status").val(result.payinfo.p_status);
+          },
+          error : function() {
+    
+          }
+        });
+      }else if(kakaoStatus != null) {
+        $.ajax({
+          url : '/order/order_history_detail',
+          type : 'get',
+          data : {ord_code : ord_code},
+          dataType : 'json',
+          success : function(result) {
+            console.log(result);
+    
+            // 주문자(수령인) 
+            $("#ord_name").val(result.ord_basic.kakao_id);
+            $("#ord_phone").val(result.ord_basic.ord_phone);
+            $("#sample2_postcode").val(result.ord_basic.ord_zip_code);
+            $("#sample2_address").val(result.ord_basic.ord_addr);
+            $("#sample2_detailAddress").val(result.ord_basic.ord_deaddr);
+            $("#ord_desc").val(result.ord_basic.ord_desc);
+            
+            
+            // 주문상품정보
+            print_order_product_info(result.ord_pro_list, $("#order_product_info"), $("#order-product-template"));
+      
+            console.log(result.payinfo.paymethod);
+        
+            // 결제정보
+            $("#paymethod").val(result.payinfo.paymethod);
+            $("#p_disprice").val(result.payinfo.p_disprice);
+            $("#u_id").val(result.payinfo.kakao_id);
+            $("#payinfo").val(result.payinfo.payinfo);
+            $("#p_status").val(result.payinfo.p_status);
+          },
+          error : function() {
+    
+          }
+        });
+      }else if(naverStatus != null) {
+        $.ajax({
+          url : '/order/order_history_detail',
+          type : 'get',
+          data : {ord_code : ord_code},
+          dataType : 'json',
+          success : function(result) {
+            console.log(result);
+    
+            // 주문자(수령인) 
+            $("#ord_name").val(result.ord_basic.naver_id);
+            $("#ord_phone").val(result.ord_basic.ord_phone);
+            $("#sample2_postcode").val(result.ord_basic.ord_zip_code);
+            $("#sample2_address").val(result.ord_basic.ord_addr);
+            $("#sample2_detailAddress").val(result.ord_basic.ord_deaddr);
+            $("#ord_desc").val(result.ord_basic.ord_desc);
+            
+            
+            // 주문상품정보
+            print_order_product_info(result.ord_pro_list, $("#order_product_info"), $("#order-product-template"));
+      
+            console.log(result.payinfo.paymethod);
+        
+            // 결제정보
+            $("#paymethod").val(result.payinfo.paymethod);
+            $("#p_disprice").val(result.payinfo.p_disprice);
+            $("#u_id").val(result.payinfo.naver_id);
+            $("#payinfo").val(result.payinfo.payinfo);
+            $("#p_status").val(result.payinfo.p_status);
+          },
+          error : function() {
+    
+          }
+        });
+      }
+      
+      }
+    //Handlebar 작업 함수
+	  let print_order_product_info = function(order_product_data, target, template) {
+		let templateObj = Handlebars.compile(template.html()); // 템플릿 문법검사및 참조
+		let order_product_html = templateObj(order_product_data);
+		target.children().remove();
+		target.append(order_product_html);
+}
+
+	// 주문금액(가격 * 수량)
+	Handlebars.registerHelper("unit_order_tot_price", function(dt_price, dt_amount) {
+	
+	return dt_price * dt_amount;
+});
+});
+</script>
 ```
 </details>
 
@@ -961,5 +1300,6 @@ public class OrderService {
 <details><summary>Image
 </summary>
 
-<p><img src="" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/b48f65ca-2b88-456d-96f9-ac9640f2f04b" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/e7b283d5-d631-4b39-b715-b53ce3ceceb4" width="70%" height="60%"></p>
 </details>
