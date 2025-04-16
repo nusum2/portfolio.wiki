@@ -158,6 +158,6 @@ q_num > 0
 <details><summary>Image
 </summary>
 
-<p><img src="" width="70%" height="60%"></p>
-<p><img src="" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/9104f30a-8a28-490c-8276-0385a6ee0d86" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/dc8842dd-5582-4cdd-9eb8-8f985a704410" width="70%" height="60%"></p>
 </details>
