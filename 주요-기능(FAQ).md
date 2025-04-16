@@ -31,9 +31,9 @@ public class FaqController {
 		model.addAttribute("pageMaker", new PageDTO(cri, totalCount));
 		
 		log.info("faq리스트 : " + faq_list);
-	}
-	
-}```
+	}	
+}
+```
 </details>
 <details><summary>FaqMapper.java
 </summary>
