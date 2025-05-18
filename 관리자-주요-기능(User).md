@@ -23,7 +23,38 @@ public class AdminUserController {
 	@Value("${file.ckdir}")
 	private String uploadCKPath;
 
-        	
+        //회원목록
+	@GetMapping("/user_list")
+	public void user_list(Criteria cri, Model model) throws Exception {
+		
+		cri.setAmount(10);
+		
+		List<UserVO> user_list = adminUserService.user_list(cri);
+		
+		int userCount = adminUserService.userCount(cri);
+		
+		//페이징
+		model.addAttribute("user_list", user_list);
+		model.addAttribute("pageMaker", new PageDTO(cri, userCount));
+		log.info("회원 목록 : " + user_list);
+	}
+
+	//회원조회
+	@GetMapping("/user_info")
+	public void user_info(@ModelAttribute("cri") Criteria cri, String u_id, Model model) throws Exception {
+		
+		UserVO vo = adminUserService.user_info(u_id);
+		model.addAttribute("user", vo);
+	}
+	
+	//회원탈퇴
+	@PostMapping("/user_delete")
+	public String user_delete(Criteria cri, String u_id) throws Exception {
+		
+		adminUserService.user_delete(u_id);
+		
+		return "redirect:/admin/user/user_list" + cri.getListLink();
+	}	
 }
 ```
 </details>
@@ -33,7 +64,14 @@ public class AdminUserController {
 ```java
 public interface AdminUserMapper {
 	
-	
+	//회원목록
+	List<UserVO> user_list(Criteria cri);
+	//총 회원수
+	int userCount(Criteria cri);
+	//회원정보
+	UserVO user_info(String u_id);
+	//회원탈퇴
+	void user_delete(String u_id);
 }
 ```
 </details>
@@ -47,7 +85,25 @@ public class AdminUserService {
 	
 	private final AdminUserMapper adminUserMapper;
 	
+	public List<UserVO> user_list(Criteria cri) {
+		
+		return adminUserMapper.user_list(cri);
+	}
 	
+	public int userCount(Criteria cri) {
+		
+		return adminUserMapper.userCount(cri);
+	}
+	
+	public UserVO user_info(String u_id) {
+		
+		return adminUserMapper.user_info(u_id);
+	}
+	
+	public void user_delete(String u_id) {
+		
+		adminUserMapper.user_delete(u_id);
+	}
 }
 ```
 </details>
@@ -67,16 +123,134 @@ public class AdminUserService {
 	<result property="regDate" column="regDate" />
 </resultMap>
 
+<!-- 검색조건 -->
+<sql id="mysqlCriteria">
+<trim prefix="where" prefixOverrides="OR">
+<foreach collection="typeArr" item="type">
+<trim prefix="OR">
+<choose>
+<when test="type == 'N'.toString()">
+u_name like concat('%',#{keyword},'%')
+</when>
+<when test="type == 'I'.toString()">
+u_id like concat('%',#{keyword},'%')
+</when>
+</choose>
+</trim>
+</foreach>
+</trim>
+</sql>
+<!-- 검색조건 카운트용 -->
+<sql id="countCriteria">
+<trim suffix="and" prefixOverrides="OR">
+<foreach collection="typeArr" item="type">
+<trim prefix="OR">
+<choose>
+<when test="type == 'N'.toString()">
+u_name like concat('%',#{keyword},'%')
+</when>
+<when test="type == 'I'.toString()">
+u_id like concat('%',#{keyword},'%')
+</when>
+</choose>
+</trim>
+</foreach>
+</trim>
+</sql>
 
+<select id="user_list" resultType="UserVO" parameterType="com.food.basic.common.dto.Criteria">
+select u_id, u_name, u_email, u_zipcode, u_addr, u_deaddr, u_phone, u_receive, u_lastlogin, u_regdate, u_update
+from(
+select @rownum := @rownum + 1 as rn, u_id, u_name, u_email, u_zipcode, u_addr, u_deaddr, u_phone, u_receive, u_lastlogin, u_regdate, u_update
+from user_t, (select @rownum := 0) r order by u_id desc) list 
+<include refid="mysqlCriteria"></include>
+limit #{amount} offset #{startList}
+</select>
+
+<select id="userCount" resultType="int">
+select count(*)
+from user_t
+where <include refid="countCriteria"></include>
+u_id = u_id
+</select>
+
+<select id="user_info" parameterType="String" resultType="UserVO">
+select u_id, u_password, u_name, u_email, u_zipcode, u_addr, u_deaddr, u_phone, u_receive,
+u_lastlogin, u_regdate, u_update
+from user_t
+where u_id = #{u_id}
+</select>
+
+<delete id="user_delete" parameterType="String">
+delete from user_t
+where u_id = #{u_id}
+</delete>
 
 </mapper>
 ```
 </details>
-<details><summary>.html script
+<details><summary>user_list.html script
 </summary>
 
 ```js
+<script>
+$(document).ready(function(){
+  		let actionForm = $("#actionForm");
 
+
+      //페이지 번호 클릭시 이전 1 2 3 4 5 다음 actionForm을 사용
+	  $(".movepage").on("click", function(e){
+		e.preventDefault(); //a태그의 href기능 제거
+		
+		//주소변경
+		actionForm.attr("action", "/admin/user/user_list");
+		//클릭한 페이지번호 작업
+		actionForm.find("input[name='pageNum']").val($(this).attr("href"));
+		
+		actionForm.submit();
+	  });
+      //아이디 클릭시 정보창으로
+	  $("a[name='u_id']").on("click", function(){
+		let u_id = $(this).data("u_id");
+		//뒤로버튼 클릭시 발생하는 문제 방지 목적
+		actionForm.find("input[name='u_id']").remove();
+
+		//console.log("상품코드", pro_num);
+
+		//자바스크립트 문법 : string template, 백틱에 문자열과 변수를 함께 사용 가능한 문법
+		let str = `<input type="hidden" name="u_id" id="u_id" value="${u_id}"/>`;
+		console.log(str);
+
+		actionForm.append(`<input type="hidden" name="u_id" id="u_id" value="${u_id}"/>`);
+		actionForm.attr("method", "get");
+		actionForm.attr("action", "/admin/user/user_info");
+
+		actionForm.submit();
+	  });
+      //삭제버튼 클릭시
+	  $("button[name='btn_user_del']").on("click", function(){
+		if(!confirm("이 회원을 탈퇴 처리하겠습니까?")) return;
+		
+		let u_id = $(this).data("u_id");
+		//뒤로버튼 클릭시 발생하는 문제 방지 목적
+		actionForm.find("input[name='u_id']").remove();
+
+		//자바스크립트 문법 : string template, 백틱에 문자열과 변수를 함께 사용 가능한 문법
+		let str = `<input type="hidden" name="u_id" id="u_id" value="${u_id}"/>`;
+		console.log(str);
+
+		actionForm.append(`<input type="hidden" name="u_id" id="u_id" value="${u_id}"/>`);
+		actionForm.attr("method", "post");
+		actionForm.attr("action", "/admin/user/user_delete");
+
+		actionForm.submit();
+	  });
+      
+      
+});//ready 끝
+
+
+      </script>
 ```
 </details>
 
