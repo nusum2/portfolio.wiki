@@ -260,5 +260,7 @@ $(document).ready(function(){
 <details><summary>Image
 </summary>
 
-<p><img src="" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/e7c2bdf3-1f91-4720-b448-d959d45f9a21" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/5ed90fe8-211e-4215-b370-0d4f19f2c34e" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/2751d37b-cf21-4f3f-bc55-3a6e60c462bb" width="70%" height="60%"></p>
 </details>
