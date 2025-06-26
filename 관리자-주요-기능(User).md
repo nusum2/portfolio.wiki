@@ -265,7 +265,7 @@ $(document).ready(function(){
 <p><img src="https://github.com/user-attachments/assets/2751d37b-cf21-4f3f-bc55-3a6e60c462bb" width="70%" height="60%"></p>
 </details>
 
-### 2. 메일 관리
+### 2. 메일 관리 - 메일 목록
 - 등록한 메일들의 리스트를 볼 수 있다.
 - 제목으로 등록한 메일을 검색할 수 있다.
 - 메일 등록 버튼을 누르면 메일 작성 페이지로 이동한다.
