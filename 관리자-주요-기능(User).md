@@ -322,6 +322,15 @@ public class AdminUserController {
 		
 		model.addAttribute("vo", vo);
 	}
+
+        //메일삭제
+	@GetMapping("/mail_delete")
+	public String mail_delete(int idx, Criteria cri) throws Exception {
+		
+		adminUserService.mail_delete(idx);
+		
+		return "redirect:/admin/user/mailinglist" + cri.getListLink();
+	}
 }
 ```
 </details>
