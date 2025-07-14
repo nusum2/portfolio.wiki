@@ -340,7 +340,22 @@ public class AdminUserController {
 ```java
 public interface AdminUserMapper {
 	
-	
+	//메일저장
+	void mailing_save(MailMngVO vo);
+	//메일삭제
+	void mail_delete(int idx);
+	//메일주소
+	String[] getAllMailAddress();
+	//메일 보낸 횟수
+	void mailSendCountUpdate(int idx);
+	//메일목록
+	List<MailMngVO> getMailInfoList(@Param("cri") Criteria cri, @Param("title") String title);
+	//목록 총개수
+	int getMailListCount(String title);
+	//메일정보
+	MailMngVO getMailSendInfo(int idx);
+	//메일수정
+	void mailingedit(MailMngVO vo);
 }
 ```
 </details>
@@ -354,7 +369,45 @@ public class AdminUserService {
 	
 	private final AdminUserMapper adminUserMapper;
 	
+	public void mailing_save(MailMngVO vo) {
+		
+		adminUserMapper.mailing_save(vo);
+	}
 	
+	public void mail_delete(int idx) {
+		
+		adminUserMapper.mail_delete(idx);
+	}
+	
+	public String[] getALLMailAddress() {
+		
+		return adminUserMapper.getAllMailAddress();
+	}
+	
+	public void mailSendCountUpdate(int idx) {
+		
+		adminUserMapper.mailSendCountUpdate(idx);
+	}
+	
+	public List<MailMngVO> getMailInfoList(Criteria cri, String title) {
+		
+		return adminUserMapper.getMailInfoList(cri, title);
+	}
+	
+	public int getMailListCount(String title) {
+		
+		return adminUserMapper.getMailListCount(title);
+	}
+	
+	public MailMngVO getMailSendInfo(int idx) {
+		
+		return adminUserMapper.getMailSendInfo(idx);
+	}
+	
+	public void mailingedit(MailMngVO vo) {
+		
+		adminUserMapper.mailingedit(vo);
+	}
 }
 ```
 </details>
@@ -374,16 +427,107 @@ public class AdminUserService {
 	<result property="regDate" column="regDate" />
 </resultMap>
 
+<insert id="mailing_save" parameterType="MailMngVO">
+insert into mailing_t (m_idx, m_title, m_content, m_gubun)
+values (#{idx}, #{title}, #{content}, #{gubun})
+<selectKey keyProperty="idx" resultType="Integer" order="AFTER">
+select last_insert_id()
+</selectKey>
+</insert>
 
+<delete id="mail_delete" parameterType="int">
+delete from mailing_t
+where m_idx = #{idx}
+</delete>
+
+<select id="getAllMailAddress" resultType="String">
+select u_email
+from user_t
+</select>
+
+<update id="mailSendCountUpdate" parameterType="int">
+update mailing_t
+set m_send_count = m_send_count + 1
+where m_idx = #{idx}
+</update>
+
+<select id="getMailInfoList" resultMap="mailmngMap" parameterType="com.food.basic.common.dto.Criteria">
+select m_idx, m_title, m_content, m_gubun, m_send_count, regDate
+from(
+select
+@rownum := @rownum + 1 as rn, m_idx, m_title, m_content, m_gubun, m_send_count, regDate
+from mailing_t, (select @rownum := 0) r order by m_idx desc) list
+where 1 = 1
+<include refid="mailsearch"></include>
+limit #{cri.amount} offset #{cri.startList}
+</select>
+
+<select id="getMailListCount" parameterType="String" resultType="int">
+select count(*)
+from mailing_t
+where 1 = 1
+<include refid="mailsearch"></include>
+</select>
+
+<sql id="mailsearch">
+<if test="title != null and !title.equals('')">and m_title like concat('%',#{title},'%')</if>
+</sql>
+
+<select id="getMailSendInfo" resultMap="mailmngMap" parameterType="int">
+select m_idx, m_title, m_content, m_gubun, m_send_count, regDate
+from mailing_t
+where m_idx = #{idx}
+</select>
+
+<update id="mailingedit" parameterType="MailMngVO">
+update mailing_t
+set m_title = #{title}, m_content = #{content}, m_gubun = #{gubun}, regDate = now()
+where m_idx = #{idx}
+</update>
 
 </mapper>
 ```
 </details>
-<details><summary>.html script
+<details><summary>mailinglist.html script
 </summary>
 
 ```js
+	<th:block layout:fragment="script">
+	<script th:inline="javascript">
+	
+		let msg = [[${msg}]];  // null 
+		if(msg == 'save') {
+			alert("메일정보가 저장됨");
+		}
+	
+	</script>
+    <script>
 
+      $(document).ready(function() {
+			// 메일보내기 name="btn_mail_content"  actionForm 을 이용한 시작했던 목록의 페이지이동작업
+			$("button[name='btn_mail_content']").on("click", function() {
+				let idx = $(this).data("idx");
+
+				location.href = "/admin/user/mailingcontent?idx=" + idx;
+			});
+
+			// 메일수정 name="btn_mail_edit"   actionForm 을 이용한 시작했던 목록의 페이지이동작업
+			$("button[name='btn_mail_edit']").on("click", function() {
+				let idx = $(this).data("idx");
+
+				location.href = "/admin/user/mailingsendform?idx=" + idx;
+			});
+
+			// 메일등록 id="btn_mail_register"
+			$("#btn_mail_register").on("click", function() {
+				
+				location.href = "/admin/user/mailingform";
+			});
+        
+      }); // ready event end
+
+    </script>
+    </th:block>
 ```
 </details>
 
