@@ -291,7 +291,37 @@ public class AdminUserController {
 	@Value("${file.ckdir}")
 	private String uploadCKPath;
 
-        	
+        //메일발송 목록
+	@GetMapping("/mailinglist")
+	public void mailinglist(Criteria cri, String title, Model model) throws Exception {
+		cri.setAmount(5);
+		
+		List<MailMngVO> maillist = adminUserService.getMailInfoList(cri, title);
+		
+		int totalcount = adminUserService.getMailListCount(title);
+		PageDTO pageDto = new PageDTO(cri, totalcount);
+		
+		model.addAttribute("maillist", maillist);
+		model.addAttribute("pageMaker", pageDto);
+	}
+
+	//메일 수정폼
+	@GetMapping("/mailingsendform")
+	public void mailsendform(int idx, Model model) throws Exception {
+		
+		MailMngVO vo = adminUserService.getMailSendInfo(idx);
+		
+		model.addAttribute("vo", vo);
+	}
+
+        //메일 내용 보기
+	@GetMapping("/mailingcontent")
+	public void mailingcontent(int idx, Model model) throws Exception {
+		
+		MailMngVO vo = adminUserService.getMailSendInfo(idx);
+		
+		model.addAttribute("vo", vo);
+	}
 }
 ```
 </details>
