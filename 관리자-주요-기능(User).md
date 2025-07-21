@@ -537,5 +537,214 @@ where m_idx = #{idx}
 <details><summary>Image
 </summary>
 
-<p><img src="https://github.com/user-attachments/assets/b649ae08-6662-4450-8c03-bbc69f05de6a" width="70%" height="60%"></p>
+<p><img src="https://github.com/user-attachments/assets/b649ae08-6662-4450-8c03-bbc69f05de6a" width="80%" height="80%"></p>
 </details>
+
+### 3. 메일 관리 - 메일 저장
+- 회원들에게 보낼 메일의 내용을 저장하거나 저장하지 않고 바로 보낼 수 있다.
+
+### 💻 Code
+<details><summary>AdminUserController.java
+</summary>
+
+```java
+@RequestMapping("/admin/user/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class AdminUserController {
+	
+	private final AdminUserService adminUserService;
+	private final EmailService emailService;
+	
+	//ckeditor 업로드 경로
+	@Value("${file.ckdir}")
+	private String uploadCKPath;
+
+        //일반메서드를 호출 하는 경우에는 파라미터(매개변수)값을 제공해야 한다.
+	//주소에 의하여 호출되는 메서드는 파라미터를 스프링이 관여하여, 객체를 먼저 생성한다. 그리고 사용자가 입력한 값이 setter메서드에의하여 객체에 저장된다.
+	//매일발송 폼 (CKEditor 사용) - 구분 1.광고/이벤트 2.일반
+	@GetMapping("/mailingform")
+	public void mailingform(@ModelAttribute("vo") MailMngVO vo) {
+		
+	}
+	
+	//메일발송 프로세스
+	@PostMapping("/mailingsend")
+	public String mailprocess(MailMngVO vo, RedirectAttributes rttr) throws Exception {
+		
+		log.info("메일내용 : " + vo);
+		// 1)메일발송
+		// 1.1)회원테이블에서 전체회원 메일정보를 읽어오는 작업 
+		String[] emailArr = adminUserService.getALLMailAddress();
+		
+		EmailDTO dto = new EmailDTO("Foodmart", "Foodmart", "", vo.getTitle(), vo.getContent());
+		
+		emailService.sendMail(dto, emailArr);
+		
+		// 메일발송 횟수 업데이트
+		if(vo.getIdx() != null) { 
+			adminUserService.mailSendCountUpdate(vo.getIdx());
+		
+		    rttr.addFlashAttribute("msg", "send");
+		}else if(vo.getIdx() == null) {
+			rttr.addFlashAttribute("msg", "direct");
+		}
+		
+		return "redirect:/admin/user/mailinglist";
+	}
+	
+	//메일저장
+	@PostMapping("/mailingsave")
+	public String mailingsave(@ModelAttribute("vo") MailMngVO vo, Model model, RedirectAttributes rttr) throws Exception {
+		
+		log.info("메일내용: " + vo);
+		
+		adminUserService.mailing_save(vo);  // vo 참조(주소)값
+		
+		log.info("시퀀스: " + vo.getIdx());
+		
+		model.addAttribute("idx", vo.getIdx()); // 메일보내기 횟수작업 사용
+		
+//		rttr.addFlashAttribute("msg", "save"); // redirect 사용시 적용됨.
+		
+		model.addAttribute("msg", "save");
+		
+		return "admin/user/mailingform"; //리다이렉트 사용 안할 경우에는 주소가 아니라 타임리프 파일명으로 해석된다.
+	}
+}
+```
+</details>
+<details><summary>AdminUserMapper.java
+</summary>
+
+```java
+public interface AdminUserMapper {
+	
+	//메일저장
+	void mailing_save(MailMngVO vo);
+
+        //메일 보낸 횟수
+	void mailSendCountUpdate(int idx);
+}
+```
+</details>
+<details><summary>AdminUserService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class AdminUserService {
+	
+	private final AdminUserMapper adminUserMapper;
+	
+	public void mailing_save(MailMngVO vo) {
+		
+		adminUserMapper.mailing_save(vo);
+	}
+
+        public void mailSendCountUpdate(int idx) {
+		
+		adminUserMapper.mailSendCountUpdate(idx);
+	}
+}
+```
+</details>
+<details><summary>AdminUserMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.admin.user.AdminUserMapper">
+<resultMap type="MailMngVO" id="mailmngMap">
+	<id property="idx" column="m_idx"/>
+	<result property="title" column="m_title" />
+	<result property="content" column="m_content" />
+	<result property="gubun" column="m_gubun" />
+	<result property="sendcount" column="m_send_count" />
+	<result property="regDate" column="regDate" />
+</resultMap>
+
+<insert id="mailing_save" parameterType="MailMngVO">
+insert into mailing_t (m_idx, m_title, m_content, m_gubun)
+values (#{idx}, #{title}, #{content}, #{gubun})
+<selectKey keyProperty="idx" resultType="Integer" order="AFTER">
+select last_insert_id()
+</selectKey>
+</insert>
+
+<update id="mailSendCountUpdate" parameterType="int">
+update mailing_t
+set m_send_count = m_send_count + 1
+where m_idx = #{idx}
+</update>
+
+</mapper>
+```
+</details>
+<details><summary>mailingform.html script
+</summary>
+
+```js
+      <script th:inline="javascript">
+        let msg = [[${msg}]]; //null
+        if(msg == 'save') {
+          alert("메일정보가 저장됨");
+        }else if(msg == 'direct') {
+          alert("메일을 저장하지않고 바로 보냈습니다")
+        }
+      </script>
+      
+      <script>
+        $(document).ready(function(){
+   // ckeditor 환경설정. 자바스크립트 Ojbect문법
+	    var ckeditor_config = {
+	            resize_enabled : true,
+	            enterMode : CKEDITOR.ENTER_BR,
+	            shiftEnterMode : CKEDITOR.ENTER_P,
+	            toolbarCanCollapse : true,
+	            removePlugins : "elementspath", 
+	            //업로드 탭기능추가 속성. CKEditor에서 파일업로드해서 서버로 전송클릭하면 , 이 주소가 동작된다.
+	            filebrowserUploadUrl: '/admin/user/imageupload' 
+	    }
+	
+	    CKEDITOR.replace("content", ckeditor_config);
+	
+	    console.log("ckediotr 버전: ", CKEDITOR.version); // ckeditor버전 : 4.12.1 (Standard)
+      
+      let mailingform = $("#mailingform");
+
+      //메일저장
+      $("#btn_mail_save").on("click", function() {
+        mailingform.attr("action", "/admin/user/mailingsave");
+        mailingform.submit();
+       });
+  
+       // 메일보내기 id="btn_mail_send"
+       $("#btn_mail_send").on("click", function() {
+        mailingform.attr("action", "/admin/user/mailingsend");
+        mailingform.submit();
+       });
+  
+  
+       // 메일목록 id="btn_mail_list"
+       $("#btn_mail_list").on("click", function() {
+         location.href = "/admin/user/mailinglist";
+       });
+
+});//ready 끝
+      </script>
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="" width="80%" height="80%"></p>
+</details>
+
