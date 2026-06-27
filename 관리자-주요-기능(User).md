@@ -745,6 +745,8 @@ where m_idx = #{idx}
 <details><summary>Image
 </summary>
 
-<p><img src="" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/56c36d05-c903-409e-b4c3-26ea5af7ac47" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/706bd6e4-b6e6-4dd3-892a-dc3aa1253379" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/6175d2c8-0186-4439-b4ec-6610a35b699b" width="80%" height="80%"></p>
 </details>
 
