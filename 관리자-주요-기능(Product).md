@@ -664,5 +664,5 @@ $(document).ready(function(){
 <details><summary>Image
 </summary>
 
-<p><img src="" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/cd563ac5-96a8-40aa-b26a-f0dd4e4a219d" width="80%" height="80%"></p>
 </details>
