@@ -1052,7 +1052,18 @@ public class AdminProductController {
 	@Value("${file.ckdir}")
 	private String uploadCKPath;
 
-        	
+        //상품 상세 + 리뷰관리폼
+		@GetMapping("pro_detail")
+		public void pro_detail(int pro_num, Model model) throws Exception {
+			
+			log.info("상품코드 : " + pro_num);
+			
+			//db연동
+			ProductVO vo = adminProductService.pro_detail(pro_num);
+			vo.setPro_up_folder(vo.getPro_up_folder().replace("\\", "/"));
+			
+			model.addAttribute("product", vo);
+		}	
 }
 ```
 </details>
@@ -1062,7 +1073,24 @@ public class AdminProductController {
 ```java
 public interface AdminProductMapper {
 	
-	
+	//등록
+	void pro_insert(ProductVO vo);
+	//목록
+	List<ProductVO> pro_list(Criteria cri);
+	//총개수
+	int getTotalCount(Criteria cri);
+	//수정폼
+	ProductVO pro_edit(Integer pro_num);
+	//수정
+	void pro_edit_ok(ProductVO vo);
+	//삭제
+	void pro_delete(Integer pro_num);
+	//상세, 리뷰관리폼
+	ProductVO pro_detail(int pro_num);
+	//체크수정1
+	void pro_checked_modify1(@Param("pro_num") Integer pro_num, @Param("pro_price") Integer pro_price, @Param("pro_discount") Integer pro_discount, @Param("pro_disprice") Integer pro_disprice, @Param("pro_buy") String pro_buy);
+	//체크수정2
+	void pro_checked_modify2(List<ProductDTO> pro_modify_list);
 }
 ```
 </details>
@@ -1076,7 +1104,92 @@ public class AdminProductService {
 	
 	private final AdminProductMapper adminProductMapper;
 	
+	private final AdminProductMapper adminProductMapper;
 	
+	public void pro_insert(ProductVO vo) {
+		
+		adminProductMapper.pro_insert(vo);
+	}
+	
+	public List<ProductVO> pro_list(Criteria cri) {
+		
+		return adminProductMapper.pro_list(cri);
+	}
+	
+	public int getTotalCount(Criteria cri) {
+		
+		return adminProductMapper.getTotalCount(cri);
+	}
+	
+	public ProductVO pro_edit(Integer pro_num) {
+		
+		return adminProductMapper.pro_edit(pro_num);
+	}
+	
+	public void pro_edit_ok(ProductVO vo) {
+		
+		adminProductMapper.pro_edit_ok(vo);
+	}
+	
+	public void pro_delete(Integer pro_num) {
+		
+		adminProductMapper.pro_delete(pro_num);
+	}
+	//체크된 개수만큼 반복문이 동작되어 커넥션 객체수 만큼 진행이 되기때문에 성능적으로는 권장할 사항은 아니다.
+	//다수의 사용자가 동시에 작업하면 성능에 문제가 생김
+	//관리자의 경우 문제x
+	public void pro_checked_modify1(List<Integer> pro_num_arr, List<Integer> pro_price_arr, List<Integer> pro_discount_arr, List<Integer> pro_disprice_arr, List<String> pro_buy_arr) {
+		
+		for(int i=0; i<pro_num_arr.size(); i++) {
+			adminProductMapper.pro_checked_modify1(pro_num_arr.get(i), pro_price_arr.get(i), pro_discount_arr.get(i), pro_disprice_arr.get(i), pro_buy_arr.get(i));
+		}
+	}
+	
+	public void pro_checked_modify2(List<Integer> pro_num_arr, List<Integer> pro_price_arr, List<Integer> pro_discount_arr, List<Integer> pro_disprice_arr, List<String> pro_buy_arr) {
+		
+		List<ProductDTO> pro_modify_list = new ArrayList<>();
+		
+		for(int i=0; i<pro_num_arr.size(); i++) {
+			ProductDTO productDTO = new ProductDTO(pro_num_arr.get(i), pro_price_arr.get(i), pro_discount_arr.get(i), pro_disprice_arr.get(i), pro_buy_arr.get(i));
+			pro_modify_list.add(productDTO);
+		}
+		adminProductMapper.pro_checked_modify2(pro_modify_list);
+	}
+	//상품 상세정보
+	public ProductVO pro_detail(int pro_num) {
+		
+		return adminProductMapper.pro_detail(pro_num);
+	}
+}
+```
+</details>
+<details><summary>ProductDTO.java
+</summary>
+
+```java
+@AllArgsConstructor
+@Data
+public class ProductDTO {
+	private Integer pro_num;
+	private int pro_price;
+	private int pro_discount;
+	private int pro_disprice;
+	private String pro_buy;
+}
+```
+</details>
+<details><summary>ProductVO.java
+</summary>
+
+```java
+@AllArgsConstructor
+@Data
+public class ProductDTO {
+	private Integer pro_num;
+	private int pro_price;
+	private int pro_discount;
+	private int pro_disprice;
+	private String pro_buy;
 }
 ```
 </details>
@@ -1105,16 +1218,251 @@ public class AdminProductService {
 	<result property="pro_publtell" column="pro_publtell"/>
 	<result property="pro_publemail" column="pro_publemail"/>
 </resultMap>
-
+<select id="pro_detail" parameterType="int" resultType="ProductVO">
+select pro_num, cate_code, pro_name, pro_price, pro_discount, pro_disprice, pro_publisher, pro_content, pro_up_folder, pro_img, pro_amount, pro_buy, pro_date, pro_updatedate, pro_publtell, pro_publemail
+from product_t
+where pro_num = #{pro_num}
+</select>
 
 </mapper>
 ```
 </details>
-<details><summary>.html script
+<details><summary>pro_detail.html script
 </summary>
 
 ```js
+<th:block layout:fragment="script">  
+  <script src="https://code.jquery.com/ui/1.13.3/jquery-ui.js"></script>
+  <script th:inline="javascript">
+$(document).ready(function(){
+  $("#pro_info").tabs();
 
+  //상품후기, 페이징정보 호출 작업
+  let reviewPage = 1; //첫번째 페이지
+  let url = "/admin/review/re_list/" + [[${product.pro_num}]] + "/" + reviewPage;
+
+  //console.log("상품후기주소", url);
+
+  getReviewList(url);
+
+  //ajax 주소요청
+  function getReviewList(url) {
+    $.getJSON(url, function(reviewlist){
+
+      print_reviewlist(reviewlist.re_list, $("#review_list"), $("#review-template"));
+      print_paging(reviewlist.pageMaker, $("#review_paging"));
+    });
+  }
+  //핸들바 템플릿 : 상품후기 ui작업
+  let print_reviewlist = function(reviewData, target, template) {
+    let templateObj = Handlebars.compile(template.html()); //템플릿 문법검사 및 참조
+    let reviewHtml = templateObj(reviewData);
+    target.children().remove();
+    target.append(reviewHtml);
+  }
+  //페이징 ui작업 - 로직으로 작업 pageData = pageMaker
+  let print_paging = function(pageData, target) {
+    let str = `<nav aria-label="Page navigation example" class="nav justify-content-center">`;
+      str += `<ul class="pagination">`;
+    
+    //이전 표시여부
+    if(pageData.prev) {
+      str += `<li class="page-item">`;
+      str += `<a class="page-link" href="${pageData.startPage - 1}" aria-label="Previous">`;
+      str += `<span aria-hidden="true">&laquo;</span>`;
+      str += ` </a>`;
+    }
+
+    //번호 표시
+    for(let i=pageData.startPage; i<=pageData.endPage; i++) {
+      let className = pageData.cri.pageNum == i ? 'active' : '';
+      str += `<li class="page-item ${className}"><a class="page-link" href="${i}">${i}</a></li>`;
+    }
+
+    //다음 표시여부
+    if(pageData.next) {
+      str += `<li class="page-item">`;
+      str += `<a class="page-link" href="${pageData.endPage + 1}" aria-label="Next">`;
+      str += `<span aria-hidden="true">&raquo;</span>`;
+      str += ` </a>`;
+    }
+    target.html(str);
+  }
+
+  //핸들바 함수 : 평점
+  Handlebars.registerHelper("displayStar", function(rating){
+    let star = "";
+    switch(rating) {
+      case 1 :
+        star = "★☆☆☆☆";
+        break;
+      case 2 :
+        star = "★★☆☆☆";
+        break;
+      case 3 :
+        star = "★★★☆☆";
+        break;
+      case 4 :
+        star = "★★★★☆";
+        break;
+      case 5 :
+        star = "★★★★★";
+        break;
+    }
+    return star;
+  });
+  //핸들바 함수 : 날짜 포맷 2024/07/10
+  Handlebars.registerHelper("convertDate", function(re_date){
+    const d = new Date(re_date);
+    let year = d.getFullYear();
+    let month = d.getMonth() + 1;
+    let date = d.getDate();
+    let hour = d.getHours();
+    let minute = d.getMinutes();
+
+    return `${year}/${month}/${date} ${hour}:${minute}`;
+  });
+  //핸들바 함수 : 자세히, 삭제버튼 표시
+  Handlebars.registerHelper("authControlView", function(re_code){
+			
+    let str = "";
+
+      str += `<button type="button" name="btn_review_detail_modal" class="btn btn-link" data-re_code="${re_code}">자세히보기</button>`
+      str += `<button type="button" name="btn_review_delete" class="btn btn-link" data-re_code="${re_code}">삭제</button>`
+      
+      return new Handlebars.SafeString(str);   
+  });
+
+  //핸들바 인덱스+1 만들기
+  Handlebars.registerHelper("counter", function (index){
+    return index + 1;
+  });
+  
+  //페이지 클릭 이벤트
+  $("#review_paging").on("click", "nav ul.pagination a", function(e){
+    e.preventDefault();
+    reviewPage = $(this).attr("href"); //선택한 페이지번호
+
+    url = "/review/re_list/" + [[${product.pro_num}]] + "/" + reviewPage;
+
+    getReviewList(url);
+  });
+
+  //리뷰 상세보기 모달
+  $("div#review_list").on("click", "button[name='btn_review_detail_modal']" , function(){
+			
+    let re_code = $(this).data("re_code");
+
+    $("#btn_review_modal_delete").attr("data-re_code", re_code)
+
+    $.ajax({
+      url : '/admin/review/review_detail/' + re_code,
+      headers : {
+        "Content-Type" : "application/json", "X-HTTP-Method-Override" : "GET"
+      },
+      type : 'get',
+      dataType : 'json',
+      success : function(result) {
+        console.log(result);
+
+        //모달 내용에 리뷰 출력
+        $("#re_title_detail").val(result.re_title);
+        $("#re_content_detail").val(result.re_content);
+        $("#re_code_detail").val(result.re_code); //input type="hidden"
+        $("#re_rate_detail").val(result.re_rate);
+        //$("#re_img_detail").attr("src", result.re_img);
+
+        //평점 출력
+        let re_rate = $("#re_rate_detail").val();
+        
+          if(re_rate == 5) {
+          $("p#star_re_rate_detail").text("★★★★★");
+        } else if(re_rate == 4) {
+          $("p#star_re_rate_detail").text("★★★★☆");
+        } else if(re_rate == 3) {
+          $("p#star_re_rate_detail").text("★★★☆☆");
+        } else if(re_rate == 2) {
+          $("p#star_re_rate_detail").text("★★☆☆☆");
+        } else {
+          $("p#star_re_rate_detail").text("★☆☆☆☆");
+        }
+        
+        
+        
+        //모달 보여주기
+        $("#review_detail_modal").modal('show');	
+      }
+    });
+  });
+
+  		//취소버튼으로 비우기
+      $("button#btn_review_close").on("click", function(){
+        //$("#re_title").val("");
+        //$("#re_content").val("");
+        //$("#uploadFile").val("");
+        //$("#re_img").attr("src", "");
+        $("#review_form")[0].reset();	
+      });
+      //닫기버튼으로 비우기
+      $('.modal').on('hidden.bs.modal', function() {
+        $("#review_form")[0].reset();
+      });
+
+      //리뷰 삭제
+		$("div#review_list").on("click", "button[name='btn_review_delete']", function(){
+			if(!confirm("리뷰를 삭제하시겠습니까?")) return;
+			let re_code = $(this).data("re_code");
+
+			$.ajax({
+				url : '/admin/review/review_delete/' + re_code,
+				//브라우저는 get post 지원
+				//rest api에서는 get post delete put patch 지원
+				//스프링 컨트롤러에서 rest api 매핑주소로 설정시
+				//아래와 같이"X-HTTP-Method-Override" : "요청방식" 으로 코드를 구성해줘야 정상적으로 주소 호출 가능해짐
+				headers : {
+					"Content-Type" : "application/json", "X-HTTP-Method-Override" : "DELETE"
+				},
+				type : 'delete',
+				dataType : 'text',
+				success : function(result) {
+					alert("리뷰삭제완료");
+					getReviewList(url); //상품후기목록과 페이징 정보를 갱신
+				}
+			});
+		});
+
+    //리뷰 상세창에서 삭제
+    $("div#modal_button").on("click", "button[name='btn_review_modal_delete']", function(){
+			if(!confirm("리뷰를 삭제하시겠습니까?")) return;
+			let re_code = $(this).data("re_code");
+
+			$.ajax({
+				url : '/admin/review/review_delete/' + re_code,
+				//브라우저는 get post 지원
+				//rest api에서는 get post delete put patch 지원
+				//스프링 컨트롤러에서 rest api 매핑주소로 설정시
+				//아래와 같이"X-HTTP-Method-Override" : "요청방식" 으로 코드를 구성해줘야 정상적으로 주소 호출 가능해짐
+				headers : {
+					"Content-Type" : "application/json", "X-HTTP-Method-Override" : "DELETE"
+				},
+				type : 'delete',
+				dataType : 'text',
+				success : function(result) {
+					alert("리뷰삭제완료");
+          //삭제 후 모달창 비우기
+					$("#re_title_detail").val("");
+					$("#re_content_detail").val("");
+          $("#re_rate_detail").val("");
+					$("#review_detail_modal").modal('hide');
+					getReviewList(url); //상품후기목록과 페이징 정보를 갱신
+				}
+			});
+		});
+});//ready 끝
+
+
+      </script>
+    </th:block>
 ```
 </details>
 
@@ -1124,5 +1472,7 @@ public class AdminProductService {
 <details><summary>Image
 </summary>
 
-<p><img src="" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/aab02a93-53dd-4d26-8b03-851d8ffa539e" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/c9bb152d-23fe-4f9b-8aa6-98f198d2b039" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/ee346137-7a5c-4873-956a-706d81f94636" width="80%" height="80%"></p>
 </details>
