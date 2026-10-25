@@ -666,3 +666,463 @@ $(document).ready(function(){
 
 <p><img src="https://github.com/user-attachments/assets/cd563ac5-96a8-40aa-b26a-f0dd4e4a219d" width="80%" height="80%"></p>
 </details>
+
+### 2. 상품 등록
+- 상품을 쇼핑몰에 등록할 수 있다.
+
+### 💻 Code
+<details><summary>AdminProductController.java
+</summary>
+
+```java
+@RequestMapping("/admin/Product/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class AdminProductController {
+	
+	private final AdminProductService adminProductService;
+	private final AdminCategoryService adminCategoryService;
+	
+        //상품 이미지 업로드
+	@Value("${file.product.image.dir}")
+	private String uploadPath;
+
+	//ckeditor 업로드 경로
+	@Value("${file.ckdir}")
+	private String uploadCKPath;
+
+        //상품등록 폼
+	@GetMapping("pro_insert")
+	public void pro_insertForm(Model model) {
+		
+		List<AdminCategoryVO> cate_list = adminCategoryService.getFirstCategoryList();
+		model.addAttribute("cate_list", cate_list);
+	}
+	
+	//상품등록
+	@PostMapping("pro_insert")
+	public String pro_insertOk(ProductVO vo, MultipartFile uploadFile) throws Exception {
+		
+		//상품 이미지 업로드
+		String dateFolder = FileManagerUtils.getDateFolder();
+		String saveFileName = FileManagerUtils.uploadFile(uploadPath, dateFolder, uploadFile);
+		
+		vo.setPro_img(saveFileName);
+		vo.setPro_up_folder(dateFolder);
+		
+		log.info("상품정보 : " + vo);
+		
+		//상품정보 db저장
+		adminProductService.pro_insert(vo);
+		
+		return "redirect:/admin/product/pro_list";
+	}
+	
+	//ckeditor 상품설명 이미지 업로드
+	//ckeditor 업로드
+	//MultipartFile 변수는 파일선택 버튼의 name= 참조
+	//req : 클라이언트의 요청 정보를 가지고 있는 객체
+	//res : 서버에서 클라이언트에게 보낼 정보를 응답하는 객체
+	@PostMapping("/imageupload")
+	public void imageupload(HttpServletRequest req, HttpServletResponse res, MultipartFile upload) {
+		
+		OutputStream out = null;
+		PrintWriter printWriter = null; //서버에서 클라이언트에게 응답정보를 보낼때 사용 (업로드한 이미지정보를 브라우저에게 보내는 작업용도)
+		
+		try {
+			String fileName = upload.getOriginalFilename(); //업로드할 클라이언트 파일 이름
+			byte[] bytes = upload.getBytes(); //업로드할 파일의 바이트배열
+			
+			String ckUploadPath = uploadCKPath + fileName; //"C:\\Dev\\upload\\ckeditor\\" + "abc.gif"
+			
+			out = new FileOutputStream(ckUploadPath); //0byte 파일생성 
+			out.write(bytes); //스트림의 공간에 업로드 할 파일의 바이트배열을 채운 상태
+			out.flush(); //0byte에서 크기가 채워진 정상적인 파일로 인식
+			
+			//업로드 할 이미지파일에 대한 정보를 클라이언트에게 보내는 작업
+			
+			printWriter = res.getWriter();
+			
+			String fileUrl = "/admin/product/display/" + fileName;
+			//String fileUrl = fileName;
+			
+			//CKeditor 4.12에서는 파일정보를 다음과 같이 만들어 보내야함.
+			//{"fileName : "abc.gif", "uploaded" : 1, "url" : "/ckupload/abc.gif"}
+			//{"fileName : "변수", "uploaded" : 1, "url" : "변수"}
+			printWriter.println("{\"fileName\" :\"" + fileName + "\", \"uploaded\":1, \"url\":\"" + fileUrl + "\"}");
+			printWriter.flush();
+		} catch (Exception ex) {
+			ex.printStackTrace();
+		}finally {
+			if(out != null) {
+				try {
+					out.close();
+				} catch (Exception ex) {
+					ex.printStackTrace();
+				}
+			}
+			if(printWriter != null) printWriter.close();
+		}
+		
+	}
+	//<img src="매핑주소">
+		@GetMapping("/display/{fileName}")
+		public ResponseEntity<byte[]> getFile(@PathVariable("fileName")String fileName) {
+			
+			log.info("파일이미지 : " + fileName);
+			
+			ResponseEntity<byte[]> entity = null;
+			
+			try {
+				entity = FileManagerUtils.getFile(uploadCKPath, fileName);
+			} catch (Exception e) {
+				
+				e.printStackTrace();
+			}
+
+			return entity;
+		}	
+}
+```
+</details>
+<details><summary>AdminProductMapper.java
+</summary>
+
+```java
+public interface AdminProductMapper {
+	
+	//등록
+	void pro_insert(ProductVO vo);
+	//목록
+	List<ProductVO> pro_list(Criteria cri);
+	//총개수
+	int getTotalCount(Criteria cri);
+	//수정폼
+	ProductVO pro_edit(Integer pro_num);
+	//수정
+	void pro_edit_ok(ProductVO vo);
+	//삭제
+	void pro_delete(Integer pro_num);
+	//상세, 리뷰관리폼
+	ProductVO pro_detail(int pro_num);
+	//체크수정1
+	void pro_checked_modify1(@Param("pro_num") Integer pro_num, @Param("pro_price") Integer pro_price, @Param("pro_discount") Integer pro_discount, @Param("pro_disprice") Integer pro_disprice, @Param("pro_buy") String pro_buy);
+	//체크수정2
+	void pro_checked_modify2(List<ProductDTO> pro_modify_list);
+}
+```
+</details>
+<details><summary>AdminProductService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class AdminProductService {
+	
+	private final AdminProductMapper adminProductMapper;
+	
+	private final AdminProductMapper adminProductMapper;
+	
+	public void pro_insert(ProductVO vo) {
+		
+		adminProductMapper.pro_insert(vo);
+	}
+	
+	public List<ProductVO> pro_list(Criteria cri) {
+		
+		return adminProductMapper.pro_list(cri);
+	}
+	
+	public int getTotalCount(Criteria cri) {
+		
+		return adminProductMapper.getTotalCount(cri);
+	}
+	
+	public ProductVO pro_edit(Integer pro_num) {
+		
+		return adminProductMapper.pro_edit(pro_num);
+	}
+	
+	public void pro_edit_ok(ProductVO vo) {
+		
+		adminProductMapper.pro_edit_ok(vo);
+	}
+	
+	public void pro_delete(Integer pro_num) {
+		
+		adminProductMapper.pro_delete(pro_num);
+	}
+	//체크된 개수만큼 반복문이 동작되어 커넥션 객체수 만큼 진행이 되기때문에 성능적으로는 권장할 사항은 아니다.
+	//다수의 사용자가 동시에 작업하면 성능에 문제가 생김
+	//관리자의 경우 문제x
+	public void pro_checked_modify1(List<Integer> pro_num_arr, List<Integer> pro_price_arr, List<Integer> pro_discount_arr, List<Integer> pro_disprice_arr, List<String> pro_buy_arr) {
+		
+		for(int i=0; i<pro_num_arr.size(); i++) {
+			adminProductMapper.pro_checked_modify1(pro_num_arr.get(i), pro_price_arr.get(i), pro_discount_arr.get(i), pro_disprice_arr.get(i), pro_buy_arr.get(i));
+		}
+	}
+	
+	public void pro_checked_modify2(List<Integer> pro_num_arr, List<Integer> pro_price_arr, List<Integer> pro_discount_arr, List<Integer> pro_disprice_arr, List<String> pro_buy_arr) {
+		
+		List<ProductDTO> pro_modify_list = new ArrayList<>();
+		
+		for(int i=0; i<pro_num_arr.size(); i++) {
+			ProductDTO productDTO = new ProductDTO(pro_num_arr.get(i), pro_price_arr.get(i), pro_discount_arr.get(i), pro_disprice_arr.get(i), pro_buy_arr.get(i));
+			pro_modify_list.add(productDTO);
+		}
+		adminProductMapper.pro_checked_modify2(pro_modify_list);
+	}
+	//상품 상세정보
+	public ProductVO pro_detail(int pro_num) {
+		
+		return adminProductMapper.pro_detail(pro_num);
+	}
+}
+```
+</details>
+<details><summary>ProductDTO.java
+</summary>
+
+```java
+@AllArgsConstructor
+@Data
+public class ProductDTO {
+	private Integer pro_num;
+	private int pro_price;
+	private int pro_discount;
+	private int pro_disprice;
+	private String pro_buy;
+}
+```
+</details>
+<details><summary>ProductVO.java
+</summary>
+
+```java
+@AllArgsConstructor
+@Data
+public class ProductDTO {
+	private Integer pro_num;
+	private int pro_price;
+	private int pro_discount;
+	private int pro_disprice;
+	private String pro_buy;
+}
+```
+</details>
+<details><summary>AdminProductMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.admin.product.AdminProductMapper">
+<!--  테이블의 컬럼명과 VO, DTO 클래스의 필드명이 다를때 사용한다. 현재는 컬럼명과필드명이 같은상태입니다. -->
+<resultMap type="ProductVO" id="productMap">
+<id property="pro_num" column="pro_num"/>
+	<result property="cate_code" column="cate_code"/>
+	<result property="pro_name" column="pro_name"/>
+	<result property="pro_price" column="pro_price"/>
+	<result property="pro_discount" column="pro_discount"/>
+	<result property="pro_publisher" column="pro_publisher"/>
+	<result property="pro_content" column="pro_content"/>
+	<result property="pro_up_folder" column="pro_up_folder"/>
+	<result property="pro_img" column="pro_img"/>
+	<result property="pro_amount" column="pro_amount"/>
+	<result property="pro_buy" column="pro_buy"/>
+	<result property="pro_date" column="pro_date"/>
+	<result property="pro_updatedate" column="pro_updatedate"/>
+	<result property="pro_publtell" column="pro_publtell"/>
+	<result property="pro_publemail" column="pro_publemail"/>
+</resultMap>
+
+<insert id="pro_insert" parameterType="com.food.basic.admin.product.ProductVO">
+insert into product_t (pro_num, cate_code, pro_name, pro_price, pro_discount, pro_publisher, pro_content, pro_up_folder, pro_img, pro_amount, pro_buy, pro_disprice, pro_publtell, pro_publemail)
+values (null, #{cate_code}, #{pro_name}, #{pro_price}, #{pro_discount}, #{pro_publisher}, #{pro_content}, #{pro_up_folder}, #{pro_img}, #{pro_amount}, #{pro_buy}, #{pro_disprice}, #{pro_publtell}, #{pro_publemail})        
+</insert>
+
+</mapper>
+```
+</details>
+<details><summary>pro_insert.html script
+</summary>
+
+```js
+<script>
+$(document).ready(function(){
+  //1차 카테고리 선택
+  $("#btn_firstCategory").on("change", function(){
+    let cate_code = $("#btn_firstCategory").val();
+
+    //console.log("cate_code", cate_code);
+
+    //2차 카테고리 주소
+    let url = "/admin/category/secondcategory/" + cate_code;
+
+    $.getJSON(url, function(secondcategory_result) {
+      let btn_secondCategory = $("#btn_secondCategory"); //2차 카테고리 셀렉트 태그 참조
+      let optionStr = "";
+
+      for(let i=0; i<secondcategory_result.length; i++) {
+        optionStr += "<option value='" + secondcategory_result[i].cate_code + "'>" + secondcategory_result[i].cate_name + "</option>";
+
+      }
+      btn_secondCategory.find("option").remove();
+      btn_secondCategory.append("<option>2차 카테고리 선택</option>");
+      btn_secondCategory.append(optionStr);
+    });
+  });
+      //파일 첨부시 이미지 미리보기
+      $("#uploadFile").on("change", function(e) {
+        let file = e.target.files[0];
+
+        let reader = new FileReader();
+        reader.readAsDataURL(file);
+
+        reader.onload = function(e) {
+          $("#img_preview").attr("src", e.target.result);
+        }
+      });
+   // ckeditor 환경설정. 자바스크립트 Ojbect문법
+	    var ckeditor_config = {
+	            resize_enabled : true,
+	            enterMode : CKEDITOR.ENTER_BR,
+	            shiftEnterMode : CKEDITOR.ENTER_P,
+	            toolbarCanCollapse : true,
+	            removePlugins : "elementspath", 
+	            //업로드 탭기능추가 속성. CKEditor에서 파일업로드해서 서버로 전송클릭하면 , 이 주소가 동작된다.
+	            filebrowserUploadUrl: '/admin/product/imageupload' 
+	    }
+	
+	    CKEDITOR.replace("pro_content", ckeditor_config);
+	
+	    console.log("ckediotr 버전: ", CKEDITOR.version); // ckeditor버전 : 4.12.1 (Standard)
+      
+      //상품가격에 할인율 적용후 할인가 출력하는 스크립트
+      $('.num_only').keyup(function () {
+        this.value = this.value.replace(/[^0-9]/g,''); // input 박스에 숫자만 입력 가능하게한다
+
+        var pro_price = Number($('#pro_price').val());
+        var pro_discount = Number($('#pro_discount').val());
+        var pro_disprice = pro_price * (1 - (pro_discount / 100));
+
+        $('#pro_disprice').val(pro_disprice);
+      });
+      
+});//ready 끝
+
+
+      </script>
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="https://github.com/user-attachments/assets/a0be0c0f-b6fa-4712-b9a0-ebe94d8c5b91" width="80%" height="80%"></p>
+</details>
+
+### 3. 상품 상세 정보
+- 등록한 상품의 정보와 리뷰를 확인할 수 있다.
+
+### 💻 Code
+<details><summary>AdminProductController.java
+</summary>
+
+```java
+@RequestMapping("/admin/Product/*")
+@Slf4j
+@RequiredArgsConstructor
+@Controller
+public class AdminProductController {
+	
+	private final AdminProductService adminProductService;
+	private final AdminCategoryService adminCategoryService;
+	
+        //상품 이미지 업로드
+	@Value("${file.product.image.dir}")
+	private String uploadPath;
+
+	//ckeditor 업로드 경로
+	@Value("${file.ckdir}")
+	private String uploadCKPath;
+
+        	
+}
+```
+</details>
+<details><summary>AdminProductMapper.java
+</summary>
+
+```java
+public interface AdminProductMapper {
+	
+	
+}
+```
+</details>
+<details><summary>AdminProductService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class AdminProductService {
+	
+	private final AdminProductMapper adminProductMapper;
+	
+	
+}
+```
+</details>
+<details><summary>AdminProductMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.admin.product.AdminProductMapper">
+<!--  테이블의 컬럼명과 VO, DTO 클래스의 필드명이 다를때 사용한다. 현재는 컬럼명과필드명이 같은상태입니다. -->
+<resultMap type="ProductVO" id="productMap">
+<id property="pro_num" column="pro_num"/>
+	<result property="cate_code" column="cate_code"/>
+	<result property="pro_name" column="pro_name"/>
+	<result property="pro_price" column="pro_price"/>
+	<result property="pro_discount" column="pro_discount"/>
+	<result property="pro_publisher" column="pro_publisher"/>
+	<result property="pro_content" column="pro_content"/>
+	<result property="pro_up_folder" column="pro_up_folder"/>
+	<result property="pro_img" column="pro_img"/>
+	<result property="pro_amount" column="pro_amount"/>
+	<result property="pro_buy" column="pro_buy"/>
+	<result property="pro_date" column="pro_date"/>
+	<result property="pro_updatedate" column="pro_updatedate"/>
+	<result property="pro_publtell" column="pro_publtell"/>
+	<result property="pro_publemail" column="pro_publemail"/>
+</resultMap>
+
+
+</mapper>
+```
+</details>
+<details><summary>.html script
+</summary>
+
+```js
+
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="" width="80%" height="80%"></p>
+</details>
