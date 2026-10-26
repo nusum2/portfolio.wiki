@@ -1476,6 +1476,7 @@ $(document).ready(function(){
 <p><img src="https://github.com/user-attachments/assets/c9bb152d-23fe-4f9b-8aa6-98f198d2b039" width="80%" height="80%"></p>
 <p><img src="https://github.com/user-attachments/assets/ee346137-7a5c-4873-956a-706d81f94636" width="80%" height="80%"></p>
 </details>
+
 ### 4. 상품 수정
 - 내가 등록한 상품의 정보를 수정할 수 있다.
 
