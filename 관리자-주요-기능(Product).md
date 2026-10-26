@@ -1763,6 +1763,6 @@ $(document).ready(function(){
 <details><summary>Image
 </summary>
 
-<p><img src="" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/f1519abe-4fba-4f1c-a9c2-4f3631151fa7" width="80%" height="80%"></p>
 </details>
 
