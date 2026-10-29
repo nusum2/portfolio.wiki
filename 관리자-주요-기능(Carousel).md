@@ -398,7 +398,46 @@ public class CarouselController {
 	@Value("${file.product.image.dir}")
 	private String uploadPath;
         
-        
+        //캐러셀 등록폼
+	@GetMapping("/carousel_insert")
+	public void carousel_insertForm(Criteria cri, Model model) throws Exception {
+		
+		cri.setAmount(5);
+		
+		//상품리스트
+		List<ProductVO> pro_list = adminProductService.pro_list(cri);
+		//슬래시 변환
+		pro_list.forEach(vo -> {
+			vo.setPro_up_folder(vo.getPro_up_folder().replace("\\", "/"));
+		});
+		
+		int totalCount = adminProductService.getTotalCount(cri);
+		
+		//페이징
+		model.addAttribute("pro_list", pro_list);
+		model.addAttribute("pageMaker", new PageDTO(cri, totalCount));
+		log.info("상품리스트 : " + pro_list);
+		
+	}
+	
+	//캐러셀 등록
+	@PostMapping("/carousel_insert")
+	public String carousel_insert(CarouselVO vo, MultipartFile uploadFile) throws Exception {
+		
+		//상품 이미지 업로드
+		String dateFolder = FileManagerUtils.getDateFolder();
+		String saveFileName = FileManagerUtils.uploadFile(uploadPath, dateFolder, uploadFile);
+		
+		vo.setCaro_img(saveFileName);
+		vo.setCaro_up_folder(dateFolder);
+		
+		log.info("캐러셀 정보 : " + vo);
+		
+		//db저장
+		carouselService.carousel_insert(vo);
+		
+		return "redirect:/admin/carousel/carousel_list";
+	}
 }
 ```
 </details>
@@ -408,7 +447,23 @@ public class CarouselController {
 ```java
 public interface CarouselMapper {
 	
+	//관리자 페이지 캐러셀 목록
+	List<CarouselVO>carousel_list(Criteria cri);
 	
+	//데이터 목록 총개수
+	int getTotalCount(Criteria cri);
+	
+	//캐러셀 등록
+	void carousel_insert(CarouselVO vo);
+	
+	//캐러셀 삭제
+	void carousel_delete(Integer caro_num);
+	
+	//캐러셀 수정폼
+	CarouselVO carousel_updateForm(Integer caro_num);
+	
+	//캐러셀 수정
+	void carousel_update(CarouselVO vo);
 }
 ```
 </details>
@@ -422,7 +477,53 @@ public class CarouselService {
 	
 	private final CarouselMapper carouselMapper;
 	
+	public List<CarouselVO>carousel_list(Criteria cri) {
+		
+		return carouselMapper.carousel_list(cri);
+	}
 	
+	public int getTotalCount(Criteria cri) {
+		
+		return carouselMapper.getTotalCount(cri);
+	}
+	
+	public void carousel_insert(CarouselVO vo) {
+		
+		carouselMapper.carousel_insert(vo);
+	}
+	
+	public void carousel_delete(Integer caro_num) {
+		
+		carouselMapper.carousel_delete(caro_num);
+	}
+	
+	public CarouselVO carousel_updateForm(Integer caro_num) {
+		
+		return carouselMapper.carousel_updateForm(caro_num);
+	}
+	
+	public void carousel_update(CarouselVO vo) {
+		
+		carouselMapper.carousel_update(vo);
+	}
+}
+```
+</details>
+<details><summary>CarouselVO.java
+</summary>
+
+```java
+@Data
+public class CarouselVO {
+	
+	private Integer caro_num; //캐러셀번호
+	private Integer pro_num; //상품번호
+	private String pro_name; //상품명
+	private String caro_content; //제목
+	private String caro_up_folder; //이미지 업로드 폴더
+	private String caro_img; //이미지
+	private Date caro_date; //등록일
+	private Date caro_up_date; //수정일
 }
 ```
 </details>
@@ -433,16 +534,66 @@ public class CarouselService {
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.food.basic.admin.carousel.CarouselMapper">
-
+<insert id="carousel_insert" parameterType="com.food.basic.admin.carousel.CarouselVO">
+insert into carousel_t (caro_num, pro_num, pro_name, caro_content, caro_up_folder, caro_img)
+values (null, #{pro_num}, #{pro_name}, #{caro_content}, #{caro_up_folder}, #{caro_img})
+</insert>
 
 </mapper>
 ```
 </details>
-<details><summary>.html script
+<details><summary>carousel_insert.html script
 </summary>
 
 ```js
+<th:block layout:fragment="script">  
+    <script>
+$(document).ready(function(){
+      //파일 첨부시 이미지 미리보기
+      $("#uploadFile").on("change", function(e) {
+        let file = e.target.files[0];
 
+        let reader = new FileReader();
+        reader.readAsDataURL(file);
+
+        reader.onload = function(e) {
+          $("#img_preview").attr("src", e.target.result);
+        }
+      });
+
+      let actionForm = $("#actionForm");
+
+      //페이지 번호 클릭시 이전 1 2 3 4 5 다음 actionForm을 사용
+	    $(".movepage").on("click", function(e){
+        e.preventDefault(); //a태그의 href기능 제거
+        
+        //1)클릭한 페이지번호 작업
+        $("input[name='pageNum']").val($(this).attr("href"));
+
+        //주소변경
+        actionForm.attr("action", "/admin/carousel/carousel_insert");
+        actionForm.submit();
+        });
+      
+      //https://blog.naver.com/10hsb04/221665740294
+      //상품 리스트에서 상품번호 클릭시 상품번호, 상품명 자동 입력
+      $("a#list_pro_num").on("click", function(e){
+        e.preventDefault(); //a태그의 href기능 제거
+        let pro_row = $(this).closest('tr');
+        let row_pro_num = pro_row.find('td:eq(1)').text(); //상품번호
+        let row_pro_name = pro_row.find('td:eq(2)').text(); //상품명
+
+        //console.log(row_pro_num, row_pro_name);
+        
+        $("#pro_num").val(row_pro_num);
+        $("#pro_name").val(row_pro_name);
+
+        $("#pro_num").focus();
+      });
+});//ready 끝
+
+      </script>
+    </th:block>
 ```
 </details>
 
@@ -452,5 +603,5 @@ public class CarouselService {
 <details><summary>Image
 </summary>
 
-<p><img src="" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/d90dcbd4-dbb6-440f-8282-c75dc05030f2" width="80%" height="80%"></p>
 </details>
