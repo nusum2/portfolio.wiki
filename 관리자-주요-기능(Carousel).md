@@ -13,7 +13,7 @@
 @RequestMapping("/admin/carousel/*")
 @RequiredArgsConstructor
 @Controller
-public class AdminFaqController {
+public class CarouselController {
 	
 	private final CarouselService carouselService;
 	private final AdminProductService adminProductService;
