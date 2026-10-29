@@ -449,5 +449,6 @@ $(document).ready(function(){
 <details><summary>Image
 </summary>
 
-<p><img src="" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/b73d0973-dfd0-4f1c-9859-c609a2e75712" width="80%" height="80%"></p>
+<p><img src="https://github.com/user-attachments/assets/fd77f609-cc82-4479-ab3f-71a1b499be83" width="80%" height="80%"></p>
 </details>
