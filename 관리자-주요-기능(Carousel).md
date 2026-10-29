@@ -376,3 +376,81 @@ $(document).ready(function(){
 
 <p><img src="https://github.com/user-attachments/assets/614ddbfb-a5d1-4d46-8166-589a4cee82b2" width="80%" height="80%"></p>
 </details>
+
+### 2. 배너 등록
+- 상품과 배너로 사용할 이미지를 선택해 등록할 수 있다.
+
+### 💻 Code
+<details><summary>CarouselController.java
+</summary>
+
+```java
+@Slf4j
+@RequestMapping("/admin/carousel/*")
+@RequiredArgsConstructor
+@Controller
+public class CarouselController {
+	
+	private final CarouselService carouselService;
+	private final AdminProductService adminProductService;
+	
+       	//상품 이미지 업로드
+	@Value("${file.product.image.dir}")
+	private String uploadPath;
+        
+        
+}
+```
+</details>
+<details><summary>CarouselMapper.java
+</summary>
+
+```java
+public interface CarouselMapper {
+	
+	
+}
+```
+</details>
+<details><summary>CarouselService.java
+</summary>
+
+```java
+@RequiredArgsConstructor
+@Service
+public class CarouselService {
+	
+	private final CarouselMapper carouselMapper;
+	
+	
+}
+```
+</details>
+<details><summary>CarouselMapper.xml
+</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.food.basic.admin.carousel.CarouselMapper">
+
+
+</mapper>
+```
+</details>
+<details><summary>.html script
+</summary>
+
+```js
+
+```
+</details>
+
+
+### 📺 View
+
+<details><summary>Image
+</summary>
+
+<p><img src="" width="80%" height="80%"></p>
+</details>
